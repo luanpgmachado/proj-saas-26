@@ -208,6 +208,7 @@ Erros:
 - Duas formas de autenticar, aceitas em todas as rotas protegidas:
   - Cookie de sessao (web), como hoje.
   - `Authorization: Bearer <accessToken>` (PWA e futuro app).
+  - Se a requisicao traz `Authorization`, so o Bearer vale: token ausente, invalido ou expirado responde `401` mesmo com cookie valido (sem reserva pelo cookie).
 - Backend resolve, uma vez por requisicao: `userId`, `workspaceId` (pelo vinculo) e permissoes (pelos grupos). Rotas nao leem `req.session.userId` direto.
 - Usuario com `status = blocked` recebe `403` em qualquer rota protegida e no login.
 - Escopo por workspace:
@@ -301,8 +302,13 @@ Erros:
 
 Regras:
 - Refresh e rotativo: cada chamada devolve par novo e revoga o refresh usado.
-- Reuso de refresh ja revogado revoga toda a familia daquele dispositivo e responde `401`.
-- Logout revoga so o refresh daquele dispositivo.
+- Reuso de refresh ja revogado revoga toda a familia daquele dispositivo e responde `401`. Duas chamadas simultaneas com o mesmo refresh contam como reuso: o cliente deve serializar a renovacao (uma por vez).
+- Logout revoga so o refresh daquele dispositivo. E idempotente: refresh desconhecido ou ja revogado tambem responde `{ success: true }`.
+- Login e refresh respondem com `Cache-Control: no-store` e nao criam cookie de sessao.
+- `deviceName` e opcional (texto livre, ate 100 caracteres) e serve so para identificar o dispositivo.
+- Access token: JWT HS256 com `sub` = id do usuario, `typ = access`, validade de 15 min.
+- `401` de refresh responde `{ error: "Sessão expirada. Entre novamente." }` (sem dizer se o token era invalido, expirado ou reutilizado).
+- Ate a `DEV-435`/`DEV-437` entrarem, `user` traz os campos atuais (`id`, `email`, `name`, `isAdmin`); `status`, `workspace` e `permissions` chegam com elas, nas duas formas de login.
 - Cookie de sessao do web continua funcionando sem mudanca.
 - Onde o PWA guarda os tokens e decidido na `DEV-444` (nunca em log, URL ou mensagem de erro).
 

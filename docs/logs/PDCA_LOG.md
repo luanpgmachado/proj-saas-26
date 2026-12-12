@@ -12,6 +12,19 @@
 - **Check:** `npx tsc --noEmit -p tsconfig.json` sem erros; `npm run build` OK. Build servido localmente com a mesma CSP: manifest com `application/manifest+json`, ícones com tamanho certo, `sw.js` válido, nenhuma falha nos critérios de instalabilidade (checagem por script). Lighthouse não rodou: não há navegador no ambiente da nuvem, e o Lighthouse atual (12+) não tem mais a categoria PWA.
 - **Act:** Teste real no iPhone fica com o Luan (passo a passo no PR). `DEV-444` (login persistente) segue bloqueada por esta.
 
+## 2026-12-12 — Login por token: access curto, refresh rotativo e requireAuth com Bearer (DEV-436)
+- **Plan:** Fase 2 da v2.0.0. Contrato já descrito pela `DEV-434` em `API_CONTRACT.md` ("Auth por token") e `MODELO_DADOS.md` (`refresh_tokens`). Risco principal: não quebrar o login por cookie do web. `DEV-435` corre em paralelo e também mexe em `shared/schema.ts`; mudança no schema limitada à tabela nova.
+- **Do:**
+  - `shared/schema.ts`: tabela `refresh_tokens` (hash sha-256 único, `familyId`, `deviceName`, `expiresAt`, `lastUsedAt`, `revokedAt`), índices em `userId` e `familyId`, cascade ao excluir usuário.
+  - `migrations/0002_refresh_tokens.sql`: SQL versionado e idempotente, nomes iguais aos do drizzle. Não executado em produção.
+  - `server/accessTokens.ts`: access token JWT HS256 de 15 min com `crypto` (sem dependência nova). Segredo `ACCESS_TOKEN_SECRET` (mín. 32 caracteres) ou, na falta, derivado do `SESSION_SECRET`.
+  - `server/refreshTokens.ts`: emissão, rotação atômica (uma requisição concorrente vence), reuso revoga a família, logout idempotente, revogação por usuário.
+  - `server/auth.ts`: `requireAuth`/`requireAdmin` aceitam sessão ou `Authorization: Bearer` e expõem `req.userId`; com `Authorization`, só o Bearer vale.
+  - `server/routes.ts`: `POST /api/auth/mobile/login|refresh|logout` (login com o mesmo rate limit do web); `/auth/me` aceita Bearer; leituras de `req.session.userId` migradas para `req.userId`; reset de senha revoga refresh tokens.
+  - Canônicos: `API_CONTRACT.md` (precedência do Bearer, concorrência, logout idempotente, `no-store`, campos atuais de `user`), `MODELO_DADOS.md` (índices e script), `RUNBOOK.md` (nome do segredo).
+- **Check:** `scripts/tests/auth-token-e2e.mjs` com 50 verificações em Postgres 16 local e descartável: web por cookie sem mudança, TokenPair, Bearer em rota comum e admin, token adulterado/expirado/de outro segredo recusado, rotação, reuso revoga a família sem afetar outro dispositivo, corrida de refresh, logout, refresh expirado, reset de senha e exclusão de usuário revogam, rate limit. `drizzle-kit push` sobre o banco com o SQL aplicado: "No changes detected". `tsc` server e client e `npm run build` OK.
+- **Act:** Pendências: definir `ACCESS_TOKEN_SECRET` no Coolify antes do deploy; aplicar o SQL em produção só na execução da migração (`DEV-439`/`DEV-442`, pelo Luan). Quando a `DEV-435` entrar: `mobile/login` também atualiza `lastLoginAt` e recusa usuário `blocked`; bloqueio revoga refresh tokens (`revokeAllRefreshTokensForUser`). `DEV-444`: cliente serializa o refresh.
+
 ## 2026-12-12 — Gráfico de evolução do ano no Panorama Anual (DEV-433)
 - **Plan:** Gráfico simples abaixo da tabela do Panorama Anual com entradas, saídas e saldo por mês, usando `getAnnualSummary` (sem mudança de API). Blueprint atualizado antes do código.
 - **Do:** `client/src/components/GraficoAnual.tsx` (SVG próprio, sem biblioteca nova; cores só por token; saídas hachuradas; saldo em linha; `role="img"` + `aria-label` com melhor/pior mês; estado vazio; sem animação e sem interação) e uso em `AnnualView.tsx`. `UX_BLUEPRINT.md`: seção do Panorama Anual descreve o gráfico.
