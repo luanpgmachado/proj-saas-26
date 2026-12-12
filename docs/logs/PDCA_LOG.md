@@ -1,5 +1,11 @@
 # Registro PDCA
 
+## 2026-12-12 — Rate limit de login nao conta sucessos
+- **Plan:** Falha de login em producao reportada pela auditoria (screenshot nao disponivel; causa nao confirmada). Hipotese: limite de 5 logins/15 min por IP bloqueia quem compartilha IP.
+- **Do:** `server/routes.ts`: `skipSuccessfulRequests: true` no `loginRateLimit`. Senhas erradas continuam limitadas a 5 por 15 min.
+- **Check:** Revisao de codigo; sem reproducao em producao.
+- **Act:** Se a falha persistir, checar `Set-Cookie` em `POST /api/auth/login` (proxy/`trust proxy`/HTTPS).
+
 ## 2026-04-16 — Leitura rápida no Dashboard e Lançamentos (DEV-222, DEV-223)
 - **Plan:** Registrar projeto/escopo no Linear antes da execução, atualizar docs canônicos e implementar melhoria de leitura operacional sem alterar API.
 - **Do:**

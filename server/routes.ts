@@ -33,6 +33,8 @@ const asyncHandler = (fn: (req: Request, res: Response, next: NextFunction) => P
 const loginRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
+  // Conta so tentativas falhas: logins validos nao devem bloquear quem compartilha o IP.
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Muitas tentativas. Tente novamente em alguns minutos." },
