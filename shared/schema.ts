@@ -1,25 +1,35 @@
-import { pgTable, serial, varchar, integer, date, text, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, integer, date, text, boolean, timestamp, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
+
+// Workspace = um "lar". Dono de todos os dados financeiros (v2.0.0, DEV-435).
+export const workspaces = pgTable("workspaces", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
 
 export const categories = pgTable("categories", {
   id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
   name: varchar("name", { length: 255 }).notNull(),
   kind: varchar("kind", { length: 50 }).notNull(),
   monthlyBudgetCents: integer("monthly_budget_cents"),
-});
+}, (t) => [index("categories_workspace_id_idx").on(t.workspaceId)]);
 
 export const paymentMethods = pgTable("payment_methods", {
   id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
   name: varchar("name", { length: 255 }).notNull(),
   type: varchar("type", { length: 50 }).notNull(),
   isCard: boolean("is_card").notNull().default(false),
   paidInMonth: boolean("paid_in_month").notNull().default(true),
   closingDay: integer("closing_day"),
   dueDay: integer("due_day"),
-});
+}, (t) => [index("payment_methods_workspace_id_idx").on(t.workspaceId)]);
 
 export const recurrences = pgTable("recurrences", {
   id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
   description: text("description").notNull(),
   type: varchar("type", { length: 50 }).notNull(),
   group: varchar("group", { length: 50 }).notNull(),
@@ -31,10 +41,11 @@ export const recurrences = pgTable("recurrences", {
   dayOfMonth: integer("day_of_month").notNull(),
   installmentTotal: integer("installment_total"),
   status: varchar("status", { length: 50 }).notNull(),
-});
+}, (t) => [index("recurrences_workspace_id_idx").on(t.workspaceId)]);
 
 export const transactions = pgTable("transactions", {
   id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
   date: date("date").notNull(),
   description: text("description").notNull(),
   type: varchar("type", { length: 50 }).notNull(),
@@ -48,13 +59,14 @@ export const transactions = pgTable("transactions", {
   recurrenceId: integer("recurrence_id").references(() => recurrences.id),
   isPaid: boolean("is_paid").notNull().default(false),
   paidAt: date("paid_at"),
-});
+}, (t) => [index("transactions_workspace_id_idx").on(t.workspaceId)]);
 
 export const goals = pgTable("goals", {
   id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
   name: varchar("name", { length: 255 }).notNull(),
   targetCents: integer("target_cents").notNull(),
-});
+}, (t) => [index("goals_workspace_id_idx").on(t.workspaceId)]);
 
 export const goalContributions = pgTable("goal_contributions", {
   id: serial("id").primaryKey(),
@@ -65,8 +77,9 @@ export const goalContributions = pgTable("goal_contributions", {
 
 export const reserves = pgTable("reserves", {
   id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
   name: varchar("name", { length: 255 }).notNull().default("Reserva de Emergência"),
-});
+}, (t) => [index("reserves_workspace_id_idx").on(t.workspaceId)]);
 
 export const reserveContributions = pgTable("reserve_contributions", {
   id: serial("id").primaryKey(),
@@ -77,8 +90,9 @@ export const reserveContributions = pgTable("reserve_contributions", {
 
 export const investments = pgTable("investments", {
   id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").notNull().references(() => workspaces.id),
   name: varchar("name", { length: 255 }).notNull(),
-});
+}, (t) => [index("investments_workspace_id_idx").on(t.workspaceId)]);
 
 export const investmentContributions = pgTable("investment_contributions", {
   id: serial("id").primaryKey(),
@@ -93,8 +107,19 @@ export const users = pgTable("users", {
   passwordHash: varchar("password_hash", { length: 255 }).notNull(),
   name: varchar("name", { length: 255 }).notNull(),
   isAdmin: boolean("is_admin").notNull().default(false),
+  status: varchar("status", { length: 20 }).notNull().default("active"),
+  lastLoginAt: timestamp("last_login_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+// Vinculo usuario <-> workspace. Na v2.0.0 cada usuario pertence a um so workspace.
+export const workspaceMembers = pgTable("workspace_members", {
+  id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: integer("user_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  role: varchar("role", { length: 20 }).notNull().default("member"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [index("workspace_members_workspace_id_idx").on(t.workspaceId)]);
 
 export const tokens = pgTable("tokens", {
   id: serial("id").primaryKey(),
@@ -107,6 +132,21 @@ export const tokens = pgTable("tokens", {
   usedAt: timestamp("used_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+export const workspacesRelations = relations(workspaces, ({ many }) => ({
+  members: many(workspaceMembers),
+}));
+
+export const workspaceMembersRelations = relations(workspaceMembers, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [workspaceMembers.workspaceId],
+    references: [workspaces.id],
+  }),
+  user: one(users, {
+    fields: [workspaceMembers.userId],
+    references: [users.id],
+  }),
+}));
 
 export const categoriesRelations = relations(categories, ({ many }) => ({
   transactions: many(transactions),
@@ -178,6 +218,10 @@ export const investmentContributionsRelations = relations(investmentContribution
   }),
 }));
 
+export type Workspace = typeof workspaces.$inferSelect;
+export type InsertWorkspace = typeof workspaces.$inferInsert;
+export type WorkspaceMember = typeof workspaceMembers.$inferSelect;
+export type InsertWorkspaceMember = typeof workspaceMembers.$inferInsert;
 export type Category = typeof categories.$inferSelect;
 export type InsertCategory = typeof categories.$inferInsert;
 export type PaymentMethod = typeof paymentMethods.$inferSelect;
@@ -202,3 +246,5 @@ export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 export type Token = typeof tokens.$inferSelect;
 export type InsertToken = typeof tokens.$inferInsert;
+export type UserStatus = "active" | "blocked";
+export type WorkspaceRole = "owner" | "member";

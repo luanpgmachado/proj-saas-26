@@ -307,6 +307,10 @@ erDiagram
 - SQL versionado no repositorio, nunca `db:push` em producao (ver RUNBOOK, excecao aprovada em 2026-12-12).
 - Ordem: criar tabelas novas; criar workspace "Familia"; vincular todos os usuarios atuais (owner = quem tem `isAdmin`); criar os grupos iniciais; usuarios com `isAdmin = true` no grupo Administrador e os demais no grupo Membro (acesso financeiro atual preservado); preencher `workspaceId` em todas as linhas financeiras e nos convites pendentes (`tokens` tipo `invite`, grupo Membro); so entao aplicar `NOT NULL` e FKs.
 - Aceite: contagem de linhas por tabela igual antes e depois; nenhuma linha financeira com `workspaceId` nulo.
+- Arquivos (pasta `migrations/`, ver `migrations/README.md`), na ordem:
+  - `0001_multiusuario_workspaces.sql` (DEV-435): tabelas `workspaces` e `workspace_members`, `users.status`/`lastLoginAt`, workspace "Familia", vinculo de todos os usuarios atuais, `workspaceId` NOT NULL + FK + indice nas 7 tabelas financeiras. Se nenhum usuario tiver `isAdmin`, o mais antigo vira `owner`.
+  - Grupos iniciais, vinculo aos grupos e `workspaceId`/`groupId` nos convites pendentes ficam no script da DEV-443 (depende das tabelas de grupos).
+- Verificacao: `scripts/db/contagem_linhas.sql` (antes e depois) e `scripts/db/verificar_0001.sql`.
 
 ## Migracao incremental (dados)
 - Manter installmentGroupId, installmentIndex, installmentTotal como legado.

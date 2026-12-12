@@ -11,6 +11,7 @@
   - `ssh -i "C:\Users\luanp\.ssh\oracle_dev_luan_private.key" -N -L 5433:localhost:5432 ubuntu@IP_DA_VM`
 - `$env:DATABASE_URL="postgres://usuario:senha@localhost:5433/financeiro_bl"` Define conexao banco.
 - `npm run db:push` Cria/atualiza tabelas.
+  - Banco local que ja tem dados da v1.x: antes do `db:push`, rode `psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0001_multiusuario_workspaces.sql` (o `db:push` nao preenche `workspace_id` e falha no NOT NULL). Banco vazio: `db:push` + `npm run db:seed` (o seed cria o workspace "Família").
 - `npm run dev` Sobe front+back.
 
 ## 2) Subir somente o front-end local

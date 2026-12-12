@@ -11,6 +11,8 @@ import {
   investmentContributions,
   users,
   tokens,
+  workspaces,
+  workspaceMembers,
   type Category,
   type InsertCategory,
   type PaymentMethod,
@@ -46,6 +48,15 @@ class HttpError extends Error {
     super(message);
     this.statusCode = statusCode;
   }
+}
+
+// Escritas financeiras recebem dados sem workspaceId: o workspace nunca vem do corpo
+// da requisicao (docs/canonicos/MODELO_DADOS.md, Regras de multiusuario).
+type SemWorkspace<T> = Omit<T, "workspaceId">;
+
+function semWorkspaceId<T extends object>(data: T): Omit<T, "workspaceId"> {
+  const { workspaceId: _ignorado, ...resto } = data as T & { workspaceId?: unknown };
+  return resto;
 }
 
 const recurrenceTypes = new Set(["entry", "exit"]);
@@ -234,6 +245,22 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  // Ponte temporaria da DEV-435 (v2.0.0). Enquanto as consultas nao sao escopadas
+  // pelo workspace do usuario autenticado (DEV-437), toda escrita financeira vai
+  // para o unico workspace existente ("Família", criado pela migracao 0001 ou
+  // pelo seed). Com mais de um workspace a ponte recusa, para nunca gravar no
+  // workspace errado.
+  async getWorkspacePadraoId(): Promise<number> {
+    const existentes = await db.select({ id: workspaces.id }).from(workspaces).orderBy(workspaces.id).limit(2);
+    if (existentes.length === 0) {
+      throw new HttpError(500, "Nenhum workspace cadastrado. Rode a migração 0001 ou o seed.");
+    }
+    if (existentes.length > 1) {
+      throw new HttpError(500, "Há mais de um workspace e o escopo por usuário ainda não existe (DEV-437).");
+    }
+    return existentes[0].id;
+  }
+
   private async generateRecurrenceTransactionsForMonth(month: string, recurrenceId?: number): Promise<Transaction[]> {
     const parsed = parseYearMonth(month);
     if (!parsed) {
@@ -312,6 +339,7 @@ export class DatabaseStorage implements IStorage {
       if (existingKeys.has(key)) continue;
 
       toInsert.push({
+        workspaceId: recurrence.workspaceId,
         date: occurrenceDate,
         description: recurrence.description,
         type: recurrence.type,
@@ -376,7 +404,7 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(categories);
   }
 
-  async createCategory(category: InsertCategory): Promise<Category> {
+  async createCategory(category: SemWorkspace<InsertCategory>): Promise<Category> {
     const name = normalizeCategoryName((category as any).name);
     if (!name) throw new HttpError(400, "name é obrigatório");
 
@@ -388,9 +416,10 @@ export class DatabaseStorage implements IStorage {
     assertIntegerNonNegative((category as any).monthlyBudgetCents, "monthlyBudgetCents");
 
     const normalized: InsertCategory = {
-      ...category,
+      ...semWorkspaceId(category),
       name,
       kind,
+      workspaceId: await this.getWorkspacePadraoId(),
     };
 
     const [created] = await db.insert(categories).values(normalized).returning();
@@ -454,13 +483,14 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(paymentMethods);
   }
 
-  async createPaymentMethod(method: InsertPaymentMethod): Promise<PaymentMethod> {
-    const [created] = await db.insert(paymentMethods).values(method).returning();
+  async createPaymentMethod(method: SemWorkspace<InsertPaymentMethod>): Promise<PaymentMethod> {
+    const workspaceId = await this.getWorkspacePadraoId();
+    const [created] = await db.insert(paymentMethods).values({ ...semWorkspaceId(method), workspaceId }).returning();
     return created;
   }
 
   async updatePaymentMethod(id: number, method: Partial<InsertPaymentMethod>): Promise<PaymentMethod | undefined> {
-    const [updated] = await db.update(paymentMethods).set(method).where(eq(paymentMethods.id, id)).returning();
+    const [updated] = await db.update(paymentMethods).set(semWorkspaceId(method)).where(eq(paymentMethods.id, id)).returning();
     return updated;
   }
 
@@ -500,8 +530,11 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(transactions);
   }
 
-  async createTransaction(transaction: InsertTransaction): Promise<Transaction> {
-    const normalized: InsertTransaction = { ...transaction };
+  async createTransaction(transaction: SemWorkspace<InsertTransaction>): Promise<Transaction> {
+    const normalized: InsertTransaction = {
+      ...semWorkspaceId(transaction),
+      workspaceId: await this.getWorkspacePadraoId(),
+    };
 
     const tipoFinal = normalized.type as any as string;
     if (!transactionTypes.has(tipoFinal)) {
@@ -538,7 +571,7 @@ export class DatabaseStorage implements IStorage {
     const [existing] = await db.select().from(transactions).where(eq(transactions.id, id));
     if (!existing) return undefined;
 
-    const normalizedPatch: Partial<InsertTransaction> = { ...transaction };
+    const normalizedPatch: Partial<InsertTransaction> = { ...semWorkspaceId(transaction) };
 
     const tipoFinal = (normalizedPatch.type ?? existing.type) as any as string;
     if (!transactionTypes.has(tipoFinal)) {
@@ -587,9 +620,10 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async createRecurrence(recurrence: InsertRecurrence): Promise<Recurrence> {
+  async createRecurrence(recurrence: SemWorkspace<InsertRecurrence>): Promise<Recurrence> {
     const normalized = {
-      ...recurrence,
+      ...semWorkspaceId(recurrence),
+      workspaceId: await this.getWorkspacePadraoId(),
       description: normalizeRecurrenceText(recurrence.description) ?? "",
       status: normalizeRecurrenceStatus((recurrence as any).status) ?? (recurrence as any).status,
     };
@@ -604,7 +638,7 @@ export class DatabaseStorage implements IStorage {
     const [existing] = await db.select().from(recurrences).where(eq(recurrences.id, id));
     if (!existing) return undefined;
 
-    const normalizedPatch: Partial<InsertRecurrence> = { ...recurrence };
+    const normalizedPatch: Partial<InsertRecurrence> = { ...semWorkspaceId(recurrence) };
     if (recurrence.description !== undefined) {
       normalizedPatch.description = normalizeRecurrenceText(recurrence.description) ?? "";
     }
@@ -694,13 +728,14 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async createGoal(goal: InsertGoal): Promise<Goal> {
-    const [created] = await db.insert(goals).values(goal).returning();
+  async createGoal(goal: SemWorkspace<InsertGoal>): Promise<Goal> {
+    const workspaceId = await this.getWorkspacePadraoId();
+    const [created] = await db.insert(goals).values({ ...semWorkspaceId(goal), workspaceId }).returning();
     return created;
   }
 
   async updateGoal(id: number, goal: Partial<InsertGoal>): Promise<Goal | undefined> {
-    const [updated] = await db.update(goals).set(goal).where(eq(goals.id, id)).returning();
+    const [updated] = await db.update(goals).set(semWorkspaceId(goal)).where(eq(goals.id, id)).returning();
     return updated;
   }
 
@@ -732,13 +767,14 @@ export class DatabaseStorage implements IStorage {
     return { ...reserve, currentCents };
   }
 
-  async createReserve(reserve: InsertReserve): Promise<Reserve> {
-    const [created] = await db.insert(reserves).values(reserve).returning();
+  async createReserve(reserve: SemWorkspace<InsertReserve>): Promise<Reserve> {
+    const workspaceId = await this.getWorkspacePadraoId();
+    const [created] = await db.insert(reserves).values({ ...semWorkspaceId(reserve), workspaceId }).returning();
     return created;
   }
 
   async updateReserve(id: number, reserve: Partial<InsertReserve>): Promise<Reserve | undefined> {
-    const [updated] = await db.update(reserves).set(reserve).where(eq(reserves.id, id)).returning();
+    const [updated] = await db.update(reserves).set(semWorkspaceId(reserve)).where(eq(reserves.id, id)).returning();
     return updated;
   }
 
@@ -775,13 +811,14 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async createInvestment(investment: InsertInvestment): Promise<Investment> {
-    const [created] = await db.insert(investments).values(investment).returning();
+  async createInvestment(investment: SemWorkspace<InsertInvestment>): Promise<Investment> {
+    const workspaceId = await this.getWorkspacePadraoId();
+    const [created] = await db.insert(investments).values({ ...semWorkspaceId(investment), workspaceId }).returning();
     return created;
   }
 
   async updateInvestment(id: number, investment: Partial<InsertInvestment>): Promise<Investment | undefined> {
-    const [updated] = await db.update(investments).set(investment).where(eq(investments.id, id)).returning();
+    const [updated] = await db.update(investments).set(semWorkspaceId(investment)).where(eq(investments.id, id)).returning();
     return updated;
   }
 
@@ -825,9 +862,15 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
+  // Todo usuario novo entra no workspace atual como membro (ponte da DEV-435; o
+  // convite com workspace e grupo de destino vem na DEV-443).
   async createUser(user: InsertUser): Promise<User> {
-    const [created] = await db.insert(users).values(user).returning();
-    return created;
+    const workspaceId = await this.getWorkspacePadraoId();
+    return db.transaction(async (tx) => {
+      const [created] = await tx.insert(users).values(user).returning();
+      await tx.insert(workspaceMembers).values({ workspaceId, userId: created.id, role: "member" });
+      return created;
+    });
   }
 
   async createToken(token: InsertToken): Promise<Token> {
