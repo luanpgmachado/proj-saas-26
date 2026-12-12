@@ -4,7 +4,7 @@
 - **Plan:** Fase 2 da v2.0.0. Contrato já descrito pela `DEV-434` em `API_CONTRACT.md` ("Auth por token") e `MODELO_DADOS.md` (`refresh_tokens`). Risco principal: não quebrar o login por cookie do web. `DEV-435` corre em paralelo e também mexe em `shared/schema.ts`; mudança no schema limitada à tabela nova.
 - **Do:**
   - `shared/schema.ts`: tabela `refresh_tokens` (hash sha-256 único, `familyId`, `deviceName`, `expiresAt`, `lastUsedAt`, `revokedAt`), índices em `userId` e `familyId`, cascade ao excluir usuário.
-  - `scripts/migrations/v2.0.0/02_refresh_tokens.sql`: SQL versionado e idempotente, nomes iguais aos do drizzle. Não executado em produção.
+  - `migrations/0002_refresh_tokens.sql`: SQL versionado e idempotente, nomes iguais aos do drizzle. Não executado em produção.
   - `server/accessTokens.ts`: access token JWT HS256 de 15 min com `crypto` (sem dependência nova). Segredo `ACCESS_TOKEN_SECRET` (mín. 32 caracteres) ou, na falta, derivado do `SESSION_SECRET`.
   - `server/refreshTokens.ts`: emissão, rotação atômica (uma requisição concorrente vence), reuso revoga a família, logout idempotente, revogação por usuário.
   - `server/auth.ts`: `requireAuth`/`requireAdmin` aceitam sessão ou `Authorization: Bearer` e expõem `req.userId`; com `Authorization`, só o Bearer vale.
@@ -12,6 +12,12 @@
   - Canônicos: `API_CONTRACT.md` (precedência do Bearer, concorrência, logout idempotente, `no-store`, campos atuais de `user`), `MODELO_DADOS.md` (índices e script), `RUNBOOK.md` (nome do segredo).
 - **Check:** `scripts/tests/auth-token-e2e.mjs` com 50 verificações em Postgres 16 local e descartável: web por cookie sem mudança, TokenPair, Bearer em rota comum e admin, token adulterado/expirado/de outro segredo recusado, rotação, reuso revoga a família sem afetar outro dispositivo, corrida de refresh, logout, refresh expirado, reset de senha e exclusão de usuário revogam, rate limit. `drizzle-kit push` sobre o banco com o SQL aplicado: "No changes detected". `tsc` server e client e `npm run build` OK.
 - **Act:** Pendências: definir `ACCESS_TOKEN_SECRET` no Coolify antes do deploy; aplicar o SQL em produção só na execução da migração (`DEV-439`/`DEV-442`, pelo Luan). Quando a `DEV-435` entrar: `mobile/login` também atualiza `lastLoginAt` e recusa usuário `blocked`; bloqueio revoga refresh tokens (`revokeAllRefreshTokensForUser`). `DEV-444`: cliente serializa o refresh.
+
+## 2026-12-12 — Gráfico de evolução do ano no Panorama Anual (DEV-433)
+- **Plan:** Gráfico simples abaixo da tabela do Panorama Anual com entradas, saídas e saldo por mês, usando `getAnnualSummary` (sem mudança de API). Blueprint atualizado antes do código.
+- **Do:** `client/src/components/GraficoAnual.tsx` (SVG próprio, sem biblioteca nova; cores só por token; saídas hachuradas; saldo em linha; `role="img"` + `aria-label` com melhor/pior mês; estado vazio; sem animação e sem interação) e uso em `AnnualView.tsx`. `UX_BLUEPRINT.md`: seção do Panorama Anual descreve o gráfico.
+- **Check:** `tsc` e `npm run build` sem erros. Contraste contra fundo branco: entradas 6,0:1, saídas 5,8:1, saldo 17,9:1, rótulos 6,6:1. SVG renderizado em 952px (área do card em 1280px) e 318px (área do card em 390px) sem elementos fora da área; ano zerado mostra o texto de estado vazio. Screenshots de página não foram feitos: o ambiente de nuvem não tem navegador para o Playwright.
+- **Act:** Tirar os screenshots antes/depois em 1280px e 390px localmente antes do merge.
 
 ## 2026-12-12 — Canônicos da v2.0.0: multiusuário, auth por token, permissões e seção Acessos (DEV-434)
 - **Plan:** Fase 0 da release v2.0.0 (projeto `P-DEV-9`, milestone "v2.0.0 — multiusuário e PWA"). Doc canônico antes do código; destrava `DEV-435`, `DEV-436` e `DEV-441`. Decisões do Luan em 12/12: dados atuais compartilhados num workspace "Família"; só grupos de acesso e permissões (regras financeiras fora); cadastro só pela seção Acessos, gerida por admin; PWA agora, app Expo adiado; migração em produção autorizada com backup e ensaio, executada pelo Luan.
@@ -321,3 +327,18 @@
 - **Do:** Criados artefatos `scripts/reporting/setup-report-readonly.sql`, `scripts/reporting/Test-ReportReadonly.ps1`, `scripts/reporting/sample-report-queries.sql` e `docs/USAGE_REPORTING.md`. Role criada no container PostgreSQL `q80kcs0gsck0co4sgc4sgcgk` sem abrir porta publica. Senha salva em variaveis de usuario Windows, fora do git.
 - **Check:** Validacao read-only executada no PostgreSQL de producao: SELECT permitido; DDL/DML negados; database `financeiro_bl`; role `report_readonly`.
 - **Act:** Manter acesso por SSH/container ou tunel/rede interna. `psql` local segue como melhoria de conveniencia; tentativa via `winget` foi interrompida porque o instalador ficou preso.
+
+## 2026-12-12 - DEV-435 - Modelo multiusuario: workspaces, vinculos e workspace_id
+- **Plan:** Fase 1 da v2.0.0. Dar dono aos dados financeiros com `workspaces` e `workspace_members`, `users.status`/`lastLoginAt`, migracao SQL versionada (nao `db:push`) que poe tudo no workspace "Familia". Nada executado em producao (execucao e da DEV-442, pelo Luan). DEV-436 (`refresh_tokens`) corre em paralelo e tambem mexe em `shared/schema.ts`.
+- **Do:**
+  - `migrations/0001_multiusuario_workspaces.sql` (transacao unica, idempotente) + `migrations/README.md` com a convencao `NNNN_descricao.sql`.
+  - `scripts/db/contagem_linhas.sql` e `scripts/db/verificar_0001.sql` para o ensaio (DEV-439).
+  - `shared/schema.ts`: tabelas `workspaces` e `workspace_members`; `workspaceId` NOT NULL + FK + indice em categories, payment_methods, recurrences, transactions, goals, reserves, investments; `users.status` e `users.lastLoginAt`.
+  - Ponte temporaria em `server/storage.ts`: criacoes financeiras gravam no unico workspace existente e ignoram `workspaceId` vindo do corpo (create e update); usuario novo (convite ou `create-user`) vira membro desse workspace. Recusa com 500 se houver mais de um workspace. `server/seed.ts` cria o workspace "Familia"; backfill herda o workspace do lancamento.
+  - Canonicos: `MODELO_DADOS.md` (arquivos e ordem da migracao), `RUNBOOK.md` (pasta de scripts), `USAGE.md` (banco local com dados).
+- **Check:** tsc (client e server), `npm run build`, migracao do zero e sobre dados de teste, reexecucao, schema igual ao `drizzle-kit push`, smoke da API local. Detalhes em `docs/logs/TEST_LOG.md`.
+- **Act / pendencias:**
+  - DEV-437: escopo por workspace em todas as consultas e rotas; trocar a ponte pelo workspace do usuario autenticado; tirar `workspaceId` das respostas (API_CONTRACT diz que entidades financeiras nao expoem o campo; hoje ele aparece).
+  - DEV-436/DEV-443: atualizar `lastLoginAt` no login e barrar usuario `blocked`.
+  - DEV-443: grupos iniciais e `workspaceId`/`groupId` nos convites pendentes (script proprio).
+  - DEV-439: ensaio sobre copia real do banco de producao.

@@ -1,6 +1,6 @@
 // Teste ponta a ponta da DEV-436 (login por token) contra API LOCAL com banco DESCARTAVEL.
 // Nunca rodar contra producao: o script cria e apaga dados (usuarios, tokens) direto no banco.
-// Pre-requisitos: banco descartavel com o schema + scripts/migrations/v2.0.0/02_refresh_tokens.sql,
+// Pre-requisitos: banco descartavel com o schema + migrations/0002_refresh_tokens.sql,
 // usuarios admin@teste.local (senha-teste-1, isAdmin, id 1) e membro@teste.local (senha-teste-2, id 2),
 // API rodando com o mesmo SESSION_SECRET de TEST_SESSION_SECRET.
 // Uso: API_BASE=http://127.0.0.1:3999/api TEST_DATABASE_URL=postgres://... TEST_SESSION_SECRET=... node scripts/tests/auth-token-e2e.mjs
