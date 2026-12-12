@@ -18,3 +18,9 @@ export function formatarDiaMes(dataISO: string): string {
 export function plural(n: number, singular: string, pluralForma: string): string {
   return `${n} ${n === 1 ? singular : pluralForma}`;
 }
+
+/** Data de hoje (YYYY-MM-DD) no fuso local; toISOString() usaria UTC e antecipa o dia à noite no Brasil. */
+export function hojeISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}

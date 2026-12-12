@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { corDaCategoria } from "../lib/cores";
+import { hojeISO } from "../lib/formato";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import { CartaoMetrica } from "../components/CartaoMetrica";
 import ModalLancamento, { type DadosLancamento } from "../components/ModalLancamento";
@@ -22,7 +23,6 @@ const formatarDiaMes = (dataISO: string) => {
   return `${dia}/${mes}`;
 };
 
-const hojeISO = () => new Date().toISOString().slice(0, 10);
 
 type ResumoMes = {
   entriesCents: number;

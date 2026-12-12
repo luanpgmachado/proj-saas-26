@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { Menu } from "lucide-react";
 import { Logo } from "./Logo";
@@ -11,20 +11,47 @@ type Props = {
 export function LayoutAplicativo({ children }: Props) {
   const [gavetaAberta, setGavetaAberta] = useState(false);
   const [location] = useLocation();
+  const botaoMenuRef = useRef<HTMLButtonElement>(null);
 
   // Fecha a gaveta ao navegar.
   useEffect(() => {
     setGavetaAberta(false);
   }, [location]);
 
-  // Esc fecha a gaveta (mobile).
+  // Gaveta mobile: foco entra na navegação, fica preso nela, Esc fecha e o foco volta ao botão.
   useEffect(() => {
     if (!gavetaAberta) return;
+    const menu = document.getElementById("menu-principal");
+    const focaveis = () =>
+      Array.from(menu?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled])") ?? []).filter(
+        (el) => el.offsetParent !== null,
+      );
+    focaveis()[0]?.focus();
+
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setGavetaAberta(false);
+      if (e.key === "Escape") {
+        setGavetaAberta(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const itens = focaveis();
+      if (itens.length === 0) return;
+      const primeiro = itens[0];
+      const ultimo = itens[itens.length - 1];
+      const ativo = document.activeElement;
+      if (e.shiftKey && (ativo === primeiro || !menu?.contains(ativo))) {
+        e.preventDefault();
+        ultimo.focus();
+      } else if (!e.shiftKey && (ativo === ultimo || !menu?.contains(ativo))) {
+        e.preventDefault();
+        primeiro.focus();
+      }
     };
     document.addEventListener("keydown", aoTeclar);
-    return () => document.removeEventListener("keydown", aoTeclar);
+    return () => {
+      document.removeEventListener("keydown", aoTeclar);
+      botaoMenuRef.current?.focus();
+    };
   }, [gavetaAberta]);
 
   return (
@@ -50,6 +77,7 @@ export function LayoutAplicativo({ children }: Props) {
       <main className="flex-1 min-w-0">
         <div className="md:hidden sticky top-0 z-20 flex items-center gap-3 h-14 px-4 bg-background/95 border-b border-border">
           <button
+            ref={botaoMenuRef}
             type="button"
             onClick={() => setGavetaAberta(true)}
             className="w-10 h-10 -ml-2 flex items-center justify-center rounded-md text-foreground hover:bg-secondary focus-ring"

@@ -8,7 +8,7 @@ import { alternarPagoOptimista } from "../service/transacoes.service";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import { useCompetenciaMensal } from "../context/CompetenciaMensalContext";
 import { Search, Plus, Pencil, Trash2, Check } from "lucide-react";
-import { formatarData, plural } from "../lib/formato";
+import { formatarData, hojeISO, plural } from "../lib/formato";
 import { Selo } from "../components/Selo";
 import { Th } from "../components/Tabela";
 
@@ -26,7 +26,6 @@ type MetodoPagamento = { id: number; name: string };
 
 type ChipStatus = "todos" | "pagos" | "pendentes" | "atrasados";
 
-const hojeISO = () => new Date().toISOString().slice(0, 10);
 
 export default function Transactions() {
   const { competenciaMensal } = useCompetenciaMensal();
