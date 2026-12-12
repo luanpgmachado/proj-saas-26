@@ -12,6 +12,12 @@
 - **Check:** 22 issues no projeto, uma por tarefa do plano priorizado (itens 1–17, Onda 0 e 4 itens de Backend/Infra). Nenhuma alteração em `server/`, no contrato de API ou em produção.
 - **Act:** Atualizar `CONTEXT.md` e `UX_BLUEPRINT.md` (`DEV-411`) antes do código de mobile, identidade e motion. Itens 1, 2, 6, 7 e 8 não dependem de doc e podem sair no primeiro PR de Frontend. O relatório `AUDITORIA_FRONTEND_2026-12-11.md` ficou só no scratchpad da sessão de auditoria; os achados F1–F17 estão nas notas de cada issue.
 
+## 2026-12-12 — Rate limit de login nao conta sucessos
+- **Plan:** Falha de login em producao reportada pela auditoria (screenshot nao disponivel; causa nao confirmada). Hipotese: limite de 5 logins/15 min por IP bloqueia quem compartilha IP.
+- **Do:** `server/routes.ts`: `skipSuccessfulRequests: true` no `loginRateLimit`. Senhas erradas continuam limitadas a 5 por 15 min.
+- **Check:** Revisao de codigo; sem reproducao em producao.
+- **Act:** Se a falha persistir, checar `Set-Cookie` em `POST /api/auth/login` (proxy/`trust proxy`/HTTPS).
+
 ## 2026-04-16 — Leitura rápida no Dashboard e Lançamentos (DEV-222, DEV-223)
 - **Plan:** Registrar projeto/escopo no Linear antes da execução, atualizar docs canônicos e implementar melhoria de leitura operacional sem alterar API.
 - **Do:**
