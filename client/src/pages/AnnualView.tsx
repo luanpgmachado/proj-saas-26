@@ -6,6 +6,11 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 const formatCurrency = (cents: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 
+// Zero fica neutro; saldo positivo/negativo usa a mesma semântica de cor do resto do app.
+const corValor = (cents: number, cor: string) => (cents === 0 ? "text-muted-foreground" : cor);
+const corSaldo = (cents: number) =>
+  cents > 0 ? "text-success" : cents < 0 ? "text-destructive" : "text-muted-foreground";
+
 const monthNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
 export default function AnnualView() {
@@ -49,14 +54,14 @@ export default function AnnualView() {
       />
 
       <div className="surface-card overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto relative">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-xs text-muted-foreground uppercase tracking-wider">
-                <th className="text-left font-medium px-5 py-3">Mês</th>
-                <th className="text-right font-medium px-5 py-3">Entradas</th>
-                <th className="text-right font-medium px-5 py-3">Saídas</th>
-                <th className="text-right font-medium px-5 py-3">Saldo</th>
+                <th scope="col" className="text-left font-medium px-5 py-3">Mês</th>
+                <th scope="col" className="text-right font-medium px-5 py-3">Entradas</th>
+                <th scope="col" className="text-right font-medium px-5 py-3">Saídas</th>
+                <th scope="col" className="text-right font-medium px-5 py-3">Saldo</th>
               </tr>
             </thead>
             <tbody>
@@ -66,18 +71,13 @@ export default function AnnualView() {
                   className={["hover:bg-muted/30 transition-smooth", idx < summary.length ? "border-b border-border" : ""].join(" ")}
                 >
                   <td className="px-5 py-3.5 text-muted-foreground">{monthNames[idx] ?? row.month}</td>
-                  <td className="px-5 py-3.5 text-right tabular-nums font-medium text-success">
+                  <td className={`px-5 py-3.5 text-right tabular-nums font-medium ${corValor(row.entriesCents, "text-success")}`}>
                     {formatCurrency(row.entriesCents)}
                   </td>
-                  <td className="px-5 py-3.5 text-right tabular-nums font-medium text-destructive">
+                  <td className={`px-5 py-3.5 text-right tabular-nums font-medium ${corValor(row.exitsCents, "text-destructive")}`}>
                     {formatCurrency(row.exitsCents)}
                   </td>
-                  <td
-                    className={[
-                      "px-5 py-3.5 text-right tabular-nums font-semibold",
-                      row.balanceCents >= 0 ? "text-foreground" : "text-destructive",
-                    ].join(" ")}
-                  >
+                  <td className={`px-5 py-3.5 text-right tabular-nums font-semibold ${corSaldo(row.balanceCents)}`}>
                     {formatCurrency(row.balanceCents)}
                   </td>
                 </tr>
@@ -86,12 +86,7 @@ export default function AnnualView() {
                 <td className="px-5 py-3.5 font-semibold">Total</td>
                 <td className="px-5 py-3.5 text-right tabular-nums font-semibold">{formatCurrency(totalEntries)}</td>
                 <td className="px-5 py-3.5 text-right tabular-nums font-semibold">{formatCurrency(totalExits)}</td>
-                <td
-                  className={[
-                    "px-5 py-3.5 text-right tabular-nums font-semibold",
-                    totalBalance >= 0 ? "text-foreground" : "text-destructive",
-                  ].join(" ")}
-                >
+                <td className={`px-5 py-3.5 text-right tabular-nums font-semibold ${corSaldo(totalBalance)}`}>
                   {formatCurrency(totalBalance)}
                 </td>
               </tr>

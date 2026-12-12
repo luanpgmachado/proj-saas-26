@@ -1,3 +1,4 @@
+import { plural } from "../lib/formato";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
@@ -219,7 +220,7 @@ export default function Recurrences() {
       const deletadas = Number(result?.deletedUnpaidTransactions ?? 0);
       const desvinculadas = Number(result?.detachedPaidTransactions ?? 0);
       setMensagem(
-        `Recorrência deletada. ${deletadas} transação(ões) não paga(s) removida(s) e ${desvinculadas} paga(s) preservada(s).`,
+        `Recorrência deletada. ${plural(deletadas, "transação não paga removida", "transações não pagas removidas")} e ${plural(desvinculadas, "paga preservada", "pagas preservadas")}.`,
       );
     } catch (err) {
       console.error(err);
@@ -236,7 +237,7 @@ export default function Recurrences() {
     setMensagem(null);
     try {
       const transacoes = await api.generateRecurrences(competenciaMensal);
-      setMensagem(`${transacoes.length} transação(ões) criada(s) para ${competenciaMensal}.`);
+      setMensagem(`${plural(transacoes.length, "transação criada", "transações criadas")} para ${competenciaMensal}.`);
     } catch {
       setMensagem("Erro ao gerar transações.");
     } finally {
@@ -253,7 +254,7 @@ export default function Recurrences() {
           <div className="flex gap-2">
             <button
               type="button"
-              className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring flex items-center gap-2"
+              className="btn btn-secundario"
               onClick={() => setConfirmarGeracao(true)}
               disabled={carregando}
             >
@@ -262,7 +263,7 @@ export default function Recurrences() {
             </button>
             <button
               type="button"
-              className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring flex items-center gap-2"
+              className="btn btn-primario"
               onClick={abrirNovaRecorrencia}
             >
               <Plus className="w-4 h-4" />
@@ -312,7 +313,7 @@ export default function Recurrences() {
             <label className="sm:col-span-2">
               <span className="block text-xs font-medium text-muted-foreground mb-1">Descrição</span>
               <input
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                className="campo"
                 value={descricao}
                 onChange={(e) => setDescricao(e.target.value)}
                 placeholder="Ex: Aluguel, Netflix..."
@@ -322,7 +323,7 @@ export default function Recurrences() {
             <label>
               <span className="block text-xs font-medium text-muted-foreground mb-1">Tipo</span>
               <select
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                className="campo"
                 value={tipo}
                 onChange={(e) => {
                   const novo = e.target.value as "entry" | "exit";
@@ -339,7 +340,7 @@ export default function Recurrences() {
             <label>
               <span className="block text-xs font-medium text-muted-foreground mb-1">Grupo</span>
               <select
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                className="campo"
                 value={grupo}
                 onChange={(e) => setGrupo(e.target.value as any)}
                 disabled={tipo === "entry"}
@@ -353,7 +354,7 @@ export default function Recurrences() {
             <label>
               <span className="block text-xs font-medium text-muted-foreground mb-1">Valor (R$)</span>
               <input
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                className="campo tabular-nums"
                 value={valorReais}
                 onChange={(e) => setValorReais(e.target.value)}
                 placeholder="0,00"
@@ -364,7 +365,7 @@ export default function Recurrences() {
             <label>
               <span className="block text-xs font-medium text-muted-foreground mb-1">Categoria</span>
               <select
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                className="campo"
                 value={categoriaId ?? ""}
                 onChange={(e) => setCategoriaId(e.target.value ? parseInt(e.target.value) : null)}
               >
@@ -380,7 +381,7 @@ export default function Recurrences() {
             <label>
               <span className="block text-xs font-medium text-muted-foreground mb-1">Método</span>
               <select
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                className="campo"
                 value={metodoId ?? ""}
                 onChange={(e) => setMetodoId(e.target.value ? parseInt(e.target.value) : null)}
               >
@@ -397,7 +398,7 @@ export default function Recurrences() {
               <span className="block text-xs font-medium text-muted-foreground mb-1">Data início</span>
               <input
                 type="date"
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                className="campo"
                 value={dataInicio}
                 onChange={(e) => setDataInicio(e.target.value)}
               />
@@ -409,7 +410,7 @@ export default function Recurrences() {
               </span>
               <input
                 type="date"
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                className="campo"
                 value={dataFim}
                 onChange={(e) => setDataFim(e.target.value)}
               />
@@ -421,7 +422,7 @@ export default function Recurrences() {
                 type="number"
                 min={1}
                 max={31}
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                className="campo tabular-nums"
                 value={diaDoMes}
                 onChange={(e) => setDiaDoMes(parseInt(e.target.value) || 1)}
               />
@@ -433,7 +434,7 @@ export default function Recurrences() {
                 <input
                   type="number"
                   min={1}
-                  className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                  className="campo tabular-nums"
                   value={totalParcelas ?? ""}
                   onChange={(e) => setTotalParcelas(e.target.value ? parseInt(e.target.value) : null)}
                 />
@@ -444,7 +445,7 @@ export default function Recurrences() {
           <div className="flex items-center justify-end gap-2 mt-5">
             <button
               type="button"
-              className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+              className="btn btn-secundario"
               onClick={limparFormulario}
               disabled={carregando}
             >
@@ -452,7 +453,7 @@ export default function Recurrences() {
             </button>
             <button
               type="button"
-              className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring"
+              className="btn btn-primario"
               onClick={salvar}
               disabled={carregando}
             >
@@ -463,17 +464,17 @@ export default function Recurrences() {
       ) : null}
 
       <div className="surface-card overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto relative">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-xs text-muted-foreground uppercase tracking-wider">
-                <th className="text-left font-medium px-5 py-3">Descrição</th>
-                <th className="text-left font-medium px-5 py-3">Categoria</th>
-                <th className="text-left font-medium px-5 py-3">Método</th>
-                <th className="text-left font-medium px-5 py-3">Dia</th>
-                <th className="text-left font-medium px-5 py-3">Status</th>
-                <th className="text-right font-medium px-5 py-3">Valor</th>
-                <th className="text-right font-medium px-5 py-3 w-24"></th>
+                <th scope="col" className="text-left font-medium px-5 py-3">Descrição</th>
+                <th scope="col" className="text-left font-medium px-5 py-3">Categoria</th>
+                <th scope="col" className="text-left font-medium px-5 py-3">Método</th>
+                <th scope="col" className="text-left font-medium px-5 py-3">Dia</th>
+                <th scope="col" className="text-left font-medium px-5 py-3">Status</th>
+                <th scope="col" className="text-right font-medium px-5 py-3">Valor</th>
+                <th scope="col" className="text-right font-medium px-5 py-3 w-24"><span className="sr-only">Ações</span></th>
               </tr>
             </thead>
             <tbody>
@@ -507,7 +508,7 @@ export default function Recurrences() {
                     {formatarMoeda(rec.amountCents)}
                   </td>
                   <td className="px-5 py-3.5 text-right">
-                    <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
+                    <div className="flex items-center justify-end gap-2 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
                       <button
                         type="button"
                         className="text-xs font-medium text-muted-foreground hover:text-foreground transition-smooth focus-ring rounded-md px-2 py-1"

@@ -1,3 +1,4 @@
+import Modal from "../components/Modal";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import ModalConfirmacao from "../components/ModalConfirmacao";
@@ -47,15 +48,6 @@ const rotuloTipo = (tipo: string) => {
   if (tipo === "credit_card") return "Cartão de crédito";
   return tipo.toUpperCase();
 };
-
-function gradienteCartao(nome: string, indice: number) {
-  const chave = nome.toLowerCase();
-  if (chave.includes("nubank")) return "from-purple-600 to-purple-800";
-  if (chave.includes("inter")) return "from-orange-500 to-orange-700";
-  if (chave.includes("c6")) return "from-gray-700 to-gray-900";
-  const outros = ["from-blue-600 to-blue-800", "from-emerald-600 to-emerald-800", "from-slate-700 to-slate-900"];
-  return outros[indice % outros.length];
-}
 
 const iconeMetodo = (m: PaymentMethod) => {
   if (m.isCard) return CreditCard;
@@ -151,7 +143,7 @@ export default function PaymentMethods() {
         acaoDireita={
           <button
             type="button"
-            className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring flex items-center gap-2"
+            className="btn btn-primario"
             onClick={abrirNovo}
           >
             <Plus className="w-4 h-4" />
@@ -169,20 +161,17 @@ export default function PaymentMethods() {
           <div className="surface-card-sm p-4 text-sm text-muted-foreground">Nenhum cartão cadastrado.</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {cards.map((card, idx) => (
+            {cards.map((card) => (
               <div
                 key={card.id}
-                className={[
-                  "relative rounded-xl p-5 text-white bg-gradient-to-br overflow-hidden group surface-card-hover",
-                  gradienteCartao(card.name, idx),
-                ].join(" ")}
+                className="relative surface-card p-5 overflow-hidden group border-l-4 border-primary"
                 style={{ aspectRatio: "1.58 / 1" }}
               >
-                <div className="absolute top-3 right-3 z-10 flex gap-1 opacity-0 group-hover:opacity-100 transition-smooth">
+                <div className="absolute top-3 right-3 z-10 flex gap-1 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 transition-smooth">
                   <button
                     type="button"
                     onClick={() => abrirEditar(card)}
-                    className="p-1.5 rounded-md bg-white/20 hover:bg-white/30 transition-smooth focus-ring"
+                    className="p-2 rounded-md bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
                     aria-label={`Editar ${card.name}`}
                   >
                     <Pencil className="w-3 h-3" />
@@ -190,7 +179,7 @@ export default function PaymentMethods() {
                   <button
                     type="button"
                     onClick={() => setConfirmarExclusao(card.id)}
-                    className="p-1.5 rounded-md bg-white/20 hover:bg-red-500/50 transition-smooth focus-ring"
+                    className="p-2 rounded-md bg-secondary text-muted-foreground hover:text-destructive transition-smooth focus-ring"
                     aria-label={`Excluir ${card.name}`}
                   >
                     <Trash2 className="w-3 h-3" />
@@ -199,15 +188,15 @@ export default function PaymentMethods() {
 
                 <div className="flex flex-col justify-between h-full">
                   <div>
-                    <p className="text-xs font-medium opacity-80">{rotuloTipo("credit_card")}</p>
-                    <p className="text-lg font-semibold mt-1">{card.name}</p>
+                    <p className="text-xs font-medium text-muted-foreground">{rotuloTipo("credit_card")}</p>
+                    <p className="text-lg font-semibold mt-1 text-foreground">{card.name}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-xs opacity-80">
+                    <p className="text-xs text-muted-foreground">
                       Fechamento: {card.closingDay ? `dia ${card.closingDay}` : "—"} · Vencimento:{" "}
                       {card.dueDay ? `dia ${card.dueDay}` : "—"}
                     </p>
-                    <p className="text-xs opacity-80">Pago no mês: {card.paidInMonth ? "Sim" : "Não"}</p>
+                    <p className="text-xs text-muted-foreground">Pago no mês: {card.paidInMonth ? "Sim" : "Não"}</p>
                   </div>
                 </div>
               </div>
@@ -230,8 +219,7 @@ export default function PaymentMethods() {
               return (
                 <div
                   key={method.id}
-                  className="flex items-center justify-between px-5 py-4 group hover:bg-muted/30 transition-smooth"
-                  style={{ borderBottom: i < nonCards.length - 1 ? "1px solid rgba(0,0,0,0.03)" : "none" }}
+                  className="flex items-center justify-between px-5 py-4 group hover:bg-muted/30 transition-smooth border-b border-border last:border-b-0"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center shrink-0">
@@ -242,7 +230,7 @@ export default function PaymentMethods() {
                       <p className="text-xs text-muted-foreground truncate">{rotuloTipo(method.type)}</p>
                     </div>
                   </div>
-                  <div className="flex gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
+                  <div className="flex gap-1 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
                     <button
                       type="button"
                       onClick={() => abrirEditar(method)}
@@ -268,8 +256,8 @@ export default function PaymentMethods() {
       </div>
 
       {modalAberto ? (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setModalAberto(false)}>
-          <div className="surface-card w-full max-w-[560px] p-0" onClick={(e) => e.stopPropagation()}>
+        <Modal aoFechar={() => setModalAberto(false)} rotulo={editando ? "Editar Método" : "Novo Método"} largura="max-w-[560px]">
+          <div className="p-0">
             <div className="px-6 pt-6 pb-0">
               <h3 className="text-lg font-semibold">{editando ? "Editar Método" : "Novo Método"}</h3>
             </div>
@@ -282,7 +270,7 @@ export default function PaymentMethods() {
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     required
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                    className="campo"
                   />
                 </label>
 
@@ -291,7 +279,7 @@ export default function PaymentMethods() {
                   <select
                     value={form.type}
                     onChange={(e) => setForm({ ...form, type: e.target.value })}
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                    className="campo"
                   >
                     <option value="cash">Dinheiro</option>
                     <option value="transfer">Transferência</option>
@@ -320,7 +308,7 @@ export default function PaymentMethods() {
                         max="31"
                         value={form.closingDay}
                         onChange={(e) => setForm({ ...form, closingDay: e.target.value })}
-                        className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                        className="campo tabular-nums"
                       />
                     </label>
                     <label>
@@ -331,7 +319,7 @@ export default function PaymentMethods() {
                         max="31"
                         value={form.dueDay}
                         onChange={(e) => setForm({ ...form, dueDay: e.target.value })}
-                        className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                        className="campo tabular-nums"
                       />
                     </label>
                   </>
@@ -351,21 +339,21 @@ export default function PaymentMethods() {
                 <button
                   type="button"
                   onClick={() => setModalAberto(false)}
-                  className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                  className="btn btn-secundario"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={salvando}
-                  className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring disabled:opacity-60"
+                  className="btn btn-primario"
                 >
                   {salvando ? "Salvando..." : "Salvar"}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       <ModalConfirmacao

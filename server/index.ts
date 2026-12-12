@@ -20,7 +20,42 @@ const HOST = "0.0.0.0";
 // req.ip para o rate limiter de login (ver server/routes.ts).
 app.set("trust proxy", 1);
 
-app.use(cors());
+app.disable("x-powered-by");
+
+// Cabecalhos de seguranca. O front e servido pelo proprio Express (mesma origem),
+// entao a CSP pode ser restrita; style-src precisa de 'unsafe-inline' por causa dos
+// atributos style usados nos graficos.
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader(
+    "Content-Security-Policy",
+    [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data:",
+      "font-src 'self' data:",
+      "connect-src 'self'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+    ].join("; "),
+  );
+  if (!isDev) {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  next();
+});
+
+// CORS: em producao o front e same-origin, entao fica desligado. Use CORS_ORIGIN
+// (lista separada por virgula) apenas se um front em outra origem for necessario.
+if (isDev) {
+  app.use(cors());
+} else if (process.env.CORS_ORIGIN) {
+  app.use(cors({ origin: process.env.CORS_ORIGIN.split(",").map((o) => o.trim()), credentials: true }));
+}
 app.use(express.json());
 app.use(sessionMiddleware);
 app.use("/api", routes);

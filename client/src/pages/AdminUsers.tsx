@@ -1,3 +1,5 @@
+import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
+import Modal from "../components/Modal";
 import { useEffect, useState } from "react";
 import { UserPlus, Pencil, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
@@ -86,26 +88,25 @@ export default function AdminUsers() {
   };
 
   return (
-    <div className="mt-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-semibold">Usuários</h1>
-      </div>
+    <div>
+      <CabecalhoConteudo titulo="Usuários" subtitulo="Convide pessoas e gerencie acessos" />
 
       <div className="surface-card p-5 mb-6">
         <h2 className="text-sm font-semibold mb-3">Convidar nova pessoa</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2">
           <input
             type="email"
             value={emailConvite}
             onChange={(event) => setEmailConvite(event.target.value)}
             placeholder="email@exemplo.com"
+            aria-label="Email da pessoa convidada"
             className="flex-1 h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
           />
           <button
             type="button"
             onClick={aoConvidar}
             disabled={convidando || !emailConvite.trim()}
-            className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm hover:brightness-[0.98] transition-smooth focus-ring disabled:opacity-60 flex items-center gap-2"
+            className="btn btn-primario"
           >
             <UserPlus className="w-4 h-4" />
             {convidando ? "Enviando..." : "Convidar"}
@@ -117,13 +118,15 @@ export default function AdminUsers() {
       {erro ? <p className="text-sm text-destructive mb-4">{erro}</p> : null}
 
       <div className="surface-card p-0 overflow-hidden">
+        <div className="overflow-x-auto relative">
         <table className="w-full text-sm">
+          <caption className="sr-only">Usuários cadastrados</caption>
           <thead>
             <tr className="border-b border-input text-left text-xs uppercase tracking-wider text-muted-foreground">
-              <th className="px-5 py-3">Nome</th>
-              <th className="px-5 py-3">Email</th>
-              <th className="px-5 py-3">Admin</th>
-              <th className="px-5 py-3 text-right">Ações</th>
+              <th scope="col" className="px-5 py-3">Nome</th>
+              <th scope="col" className="px-5 py-3">Email</th>
+              <th scope="col" className="px-5 py-3">Admin</th>
+              <th scope="col" className="px-5 py-3 text-right">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -163,11 +166,12 @@ export default function AdminUsers() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {editando ? (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setEditando(null)}>
-          <div className="surface-card w-full max-w-[400px] p-6" onClick={(e) => e.stopPropagation()}>
+        <Modal aoFechar={() => setEditando(null)} rotulo={`Editar ${editando.email}`} largura="max-w-[400px]">
+          <div className="p-6">
             <h3 className="text-lg font-semibold mb-4">Editar {editando.email}</h3>
 
             <label className="block mb-4">
@@ -176,7 +180,7 @@ export default function AdminUsers() {
                 type="text"
                 value={nomeEdicao}
                 onChange={(event) => setNomeEdicao(event.target.value)}
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                className="campo"
               />
             </label>
 
@@ -194,7 +198,7 @@ export default function AdminUsers() {
               <button
                 type="button"
                 onClick={() => setEditando(null)}
-                className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium hover:bg-secondary transition-smooth focus-ring"
+                className="btn btn-secundario"
               >
                 Cancelar
               </button>
@@ -202,13 +206,13 @@ export default function AdminUsers() {
                 type="button"
                 onClick={salvarEdicao}
                 disabled={salvandoEdicao}
-                className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm hover:brightness-[0.98] transition-smooth focus-ring disabled:opacity-60"
+                className="btn btn-primario"
               >
                 {salvandoEdicao ? "Salvando..." : "Salvar"}
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       <ModalConfirmacao

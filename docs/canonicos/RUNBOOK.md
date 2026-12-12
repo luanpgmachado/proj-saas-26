@@ -120,3 +120,8 @@ MCP da Hostinger indisponivel:
 - URL HTTP provisoria (Coolify/sslip) deve responder.
 - URL HTTPS final (dominio) deve responder.
 - Endpoint de API deve retornar resposta imediata (200/404), nunca timeout.
+
+### 8) Cabecalhos de seguranca e SPA (DEV-418, DEV-431)
+- O Express envia CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e, em producao, HSTS. `x-powered-by` desligado. CORS desligado em producao (use `CORS_ORIGIN` so se houver front em outra origem).
+- Validar: `curl -I https://meucontrole.cloud` deve listar os cabecalhos; console do navegador sem bloqueios de CSP.
+- `robots.txt` (`Disallow: /`) e `favicon.svg` vem de `client/public`. Rotas inexistentes ainda respondem 200 com a SPA (fallback `app.get("*")`); tratar 404 real so se necessario.

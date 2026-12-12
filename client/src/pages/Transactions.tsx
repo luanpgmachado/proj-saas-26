@@ -8,6 +8,9 @@ import { alternarPagoOptimista } from "../service/transacoes.service";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import { useCompetenciaMensal } from "../context/CompetenciaMensalContext";
 import { Search, Plus, Pencil, Trash2, Check } from "lucide-react";
+import { formatarData, hojeISO, plural } from "../lib/formato";
+import { Selo } from "../components/Selo";
+import { Th } from "../components/Tabela";
 
 const formatCurrency = (cents: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
@@ -23,7 +26,6 @@ type MetodoPagamento = { id: number; name: string };
 
 type ChipStatus = "todos" | "pagos" | "pendentes" | "atrasados";
 
-const hojeISO = () => new Date().toISOString().slice(0, 10);
 
 export default function Transactions() {
   const { competenciaMensal } = useCompetenciaMensal();
@@ -76,7 +78,11 @@ export default function Transactions() {
     const termo = busca.trim().toLowerCase();
     const hoje = hojeISO();
 
-    return transactions.filter((t) => {
+    const ordenadas = [...transactions].sort(
+      (a, b) => String(a.date).localeCompare(String(b.date)) || a.id - b.id,
+    );
+
+    return ordenadas.filter((t) => {
       if (termo && !t.description.toLowerCase().includes(termo)) return false;
 
       if (chip === "pagos") {
@@ -186,7 +192,7 @@ export default function Transactions() {
           <button
             type="button"
             onClick={abrirNovo}
-            className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring flex items-center gap-2"
+            className="btn btn-primario"
           >
             <Plus className="w-4 h-4" />
             Novo Lançamento
@@ -201,6 +207,7 @@ export default function Transactions() {
               key={c.value}
               type="button"
               onClick={() => setChip(c.value)}
+              aria-pressed={chip === c.value}
               className={[
                 "px-3 py-1.5 rounded-md text-xs font-medium transition-smooth",
                 chip === c.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary",
@@ -236,7 +243,7 @@ export default function Transactions() {
           </p>
         </div>
         <p className="text-xs text-muted-foreground sm:ml-auto">
-          Resumo da lista filtrada visível.
+          {plural(listaFiltrada.length, "lançamento", "lançamentos")} na lista filtrada visível.
         </p>
       </div>
 
@@ -297,7 +304,7 @@ export default function Transactions() {
           </Link>
           <button
             type="button"
-            className="h-9 px-3 rounded-md border border-input bg-surface text-sm text-foreground hover:bg-secondary transition-smooth focus-ring"
+            className="btn btn-secundario btn-sm"
             onClick={limparFiltros}
           >
             Limpar filtros
@@ -309,18 +316,20 @@ export default function Transactions() {
         {listaFiltrada.length === 0 ? (
           <div className="p-6 text-sm text-muted-foreground">Nenhum lançamento encontrado.</div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto relative">
             <table className="w-full text-sm">
+              <caption className="sr-only">Lançamentos do mês</caption>
               <thead>
                 <tr className="text-xs text-muted-foreground uppercase tracking-wider">
-                  <th className="text-left font-medium px-5 py-3">Data</th>
-                  <th className="text-left font-medium px-5 py-3">Descrição</th>
-                  <th className="text-left font-medium px-5 py-3">Tipo</th>
-                  <th className="text-left font-medium px-5 py-3">Categoria</th>
-                  <th className="text-left font-medium px-5 py-3">Método</th>
-                  <th className="text-right font-medium px-5 py-3">Valor</th>
-                  <th className="text-center font-medium px-5 py-3 w-24">Pago</th>
-                  <th className="text-right font-medium px-5 py-3 w-24"></th>
+                  <Th>Data</Th>
+                  <Th>Descrição</Th>
+                  <Th>Tipo</Th>
+                  <Th>Categoria</Th>
+                  <Th>Método</Th>
+                  <Th>Status</Th>
+                  <Th alinhar="right">Valor</Th>
+                  <Th alinhar="center" className="w-24">Pago</Th>
+                  <Th alinhar="right" className="w-28" rotuloOculto="Ações" />
                 </tr>
               </thead>
               <tbody>
@@ -341,7 +350,7 @@ export default function Transactions() {
                         !pago && atrasado ? "bg-destructive/5" : "",
                       ].join(" ")}
                     >
-                      <td className="px-5 py-3.5 tabular-nums text-muted-foreground">{t.date}</td>
+                      <td className="px-5 py-3.5 tabular-nums text-muted-foreground whitespace-nowrap">{formatarData(t.date)}</td>
                       <td className="px-5 py-3.5 font-medium">{t.description}</td>
                       <td className="px-5 py-3.5 text-muted-foreground">
                         {t.type === "entry" ? "Entrada" : "Saída"}
@@ -352,14 +361,23 @@ export default function Transactions() {
                       <td className="px-5 py-3.5 text-muted-foreground">
                         {t.paymentMethodId ? nomeMetodoPorId.get(t.paymentMethodId) ?? "-" : "-"}
                       </td>
+                      <td className="px-5 py-3.5">
+                        {t.type === "exit" ? (
+                          pago ? (
+                            <Selo tom="sucesso">Pago</Selo>
+                          ) : atrasado ? (
+                            <Selo tom="perigo">Atrasado</Selo>
+                          ) : (
+                            <Selo tom="alerta">Pendente</Selo>
+                          )
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
                       <td
                         className={[
-                          "px-5 py-3.5 text-right tabular-nums font-semibold",
-                          pago && t.type === "exit"
-                            ? "text-muted-foreground line-through"
-                            : t.type === "entry"
-                            ? "text-success"
-                            : "text-destructive",
+                          "px-5 py-3.5 text-right tabular-nums font-semibold whitespace-nowrap",
+                          t.type === "entry" ? "text-success" : "text-destructive",
                         ].join(" ")}
                       >
                         {t.type === "entry" ? "+" : "-"} {formatCurrency(t.amountCents)}
@@ -367,17 +385,16 @@ export default function Transactions() {
                       <td className="px-5 py-3.5 text-center">
                         {t.type === "exit" ? (
                           <div className="flex flex-col items-center gap-1.5">
-                            <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                            <label className="inline-flex items-center justify-center p-1.5 text-xs text-muted-foreground cursor-pointer">
                               <input
                                 type="checkbox"
+                                className="h-4 w-4 accent-primary"
                                 checked={!!t.isPaid}
                                 disabled={!!atualizandoPagoPorId[t.id]}
                                 onChange={(e) => aoAlternarPago(t.id, e.target.checked)}
                                 aria-label={`Marcar ${t.description} como pago`}
                               />
-                              <span className="sr-only">
-                                {pago ? "Pago" : pendente ? "Pendente" : "Status"}
-                              </span>
+                              <span className="sr-only">{pago ? "Pago" : pendente ? "Pendente" : ""}</span>
                             </label>
                             {erroPagoPorId[t.id] ? (
                               <div className="text-[11px] leading-tight text-destructive max-w-[140px]">
@@ -388,32 +405,35 @@ export default function Transactions() {
                         ) : null}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
+                        <div className="flex items-center justify-end gap-1 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
                           {t.type === "exit" ? (
                             <button
                               type="button"
                               onClick={() => aoAlternarPago(t.id, !t.isPaid)}
-                              className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-success transition-smooth focus-ring"
+                              className="p-2 rounded-md hover:bg-secondary text-muted-foreground hover:text-success transition-smooth focus-ring"
+                              aria-label={`${t.isPaid ? "Desmarcar" : "Marcar"} ${t.description} como pago`}
                               title="Alternar pago"
                             >
-                              <Check className="w-3.5 h-3.5" />
+                              <Check className="w-4 h-4" aria-hidden="true" />
                             </button>
                           ) : null}
                           <button
                             type="button"
                             onClick={() => abrirEditar(t)}
-                            className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground transition-smooth focus-ring"
+                            className="p-2 rounded-md hover:bg-secondary text-muted-foreground transition-smooth focus-ring"
+                            aria-label={`Editar ${t.description}`}
                             title="Editar"
                           >
-                            <Pencil className="w-3.5 h-3.5" />
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmarExclusao(t.id)}
-                            className="p-1.5 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-smooth focus-ring"
+                            className="p-2 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-smooth focus-ring"
+                            aria-label={`Excluir ${t.description}`}
                             title="Excluir"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
                           </button>
                         </div>
                       </td>

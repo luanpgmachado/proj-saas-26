@@ -41,6 +41,6 @@ export async function sendResetPasswordEmail(email: string, token: string): Prom
     from: EMAIL_FROM,
     to: email,
     subject: "Redefinir senha - Financa Familiar",
-    html: `<p>Clique no link abaixo para definir uma nova senha.</p><p><a href="${link}">Redefinir senha</a></p><p>Este link expira em 1 hora. Se voce nao pediu isso, ignore este email.</p>`,
+    html: `<p>Clique no link abaixo para definir uma nova senha.</p><p><a href="${link}">Redefinir senha</a></p><p>Este link expira em 1 hora. Se você não pediu isso, ignore este email.</p>`,
   });
 }

@@ -1,16 +1,22 @@
 # UX Blueprint
 
 ## Diretrizes gerais
-- Desktop-first.
+- Desktop-first, com suporte a mobile (390px) em todas as telas (decisao 2026-12-12).
+- Abaixo de 768px: sidebar vira gaveta (botao de menu no topo, fecha com Esc e ao navegar); tabelas rolam horizontalmente dentro do proprio cartao ou viram lista; sem overflow horizontal na pagina.
 - Grid fixo.
 - Hierarquia visual orientada a leitura de numeros.
-- Sem animacoes e sem modais, exceto se explicitado.
+- Sem animacoes e sem modais, exceto se explicitado. Motion permitido: transicao curta de cor/opacidade; sem translate/elevacao em hover; `prefers-reduced-motion` desliga transicoes.
+- Modais usam um unico componente acessivel (`role="dialog"`, `aria-modal`, Esc fecha, foco preso e devolvido).
 
 ## Diretrizes visuais (Layout 3.0)
 - Tipografia: `Inter` como fonte principal.
 - Numeros: `tabular-nums` (alinhamento consistente em tabelas e cards).
 - Cartoes e secoes: usar "surface cards" (fundo claro, radius ~12px, borda sutil e sombra leve).
-- Interacoes: apenas `hover`/`focus` discretos; sem animacoes chamativas.
+- Interacoes: apenas `hover`/`focus` discretos; sem animacoes chamativas. Anel de foco so em `:focus-visible`.
+- Cor de marca: azul `221 83% 53%`, token `--brand` (usado por `--primary`).
+- Paleta semantica com contraste AA (texto >= 4,5:1): `success`, `destructive`, `warning`, `muted-foreground` e `sidebar-muted` escurecidos; nao usar vermelho/verde em graficos categoricos.
+- Datas ao usuario: `dd/mm/aaaa` (helper unico `formatarData`); `dd/mm` apenas em listas compactas do Dashboard. Nunca ISO.
+- Fonte Inter servida pelo proprio app (self-host), sem Google Fonts.
 
 ## Navegacao Global (Layout)
 - App usa **menu lateral** (sidebar) — reduz abas no topo, agrupa funcionalidades.
@@ -28,7 +34,7 @@
   - Pode ser **recolhivel** (toggle manual), reduzindo para icones.
     - Persistir escolha do usuario (ex: `localStorage`).
     - Sem animacao obrigatoria; transicao suave simples aceitavel.
-  - Link acessibilidade "Pular para o conteudo" obrigatorio (topo da area de conteudo).
+  - Link acessibilidade "Pular para o conteudo" obrigatorio: primeiro elemento focavel da pagina (antes da sidebar).
 - Menu lateral inclui **seletor global de competência mensal (YYYY-MM)**:
   - Visivel na sidebar — usuario sempre sabe mês ativo.
   - Controla: **Visão do Mês (Dashboard)**, **Lançamentos**, **Recorrências**.
@@ -47,7 +53,7 @@
 
 ### Mapa de navegacao (grupos)
 - **Principal**
-  - Dashboard / Visão do Mês (`/`)
+  - Dashboard (`/`) — tela de Visão do Mês
   - Lançamentos (`/transactions`)
   - Recorrências (`/recurrences`)
   - Panorama Anual (`/annual`)
@@ -56,6 +62,7 @@
 - **Configurações**
   - Categorias (`/categories`)
   - Métodos de Pagamento (`/payment-methods`)
+  - Usuários (`/admin/users`) — somente administrador
 
 ## Tela Principal - Visão do Mês
 - Topo com titulo/subtitulo a esquerda e acao principal a direita (Layout 3.0).
@@ -68,8 +75,8 @@
   - "Próximos Vencimentos" como lista dos proximos lançamentos `exit` nao pagos no mês (top 5).
 - Ao final, insight simples (mensagem de reforco) pode aparecer como card pequeno.
 - Clicar "+ Novo Lançamento" abre modal de cadastro (explicitado).
-  - Campos: descricao, valor (R$), data, categoria, método de pagamento, tipo.
-  - Regra `type=entry => group=entry` valida mesmo sem campo `group` exposto no modal.
+  - Campos: descricao, valor (R$), data, categoria, método de pagamento, tipo e grupo (fixed/installment/entry).
+  - Regra `type=entry => group=entry` aplicada no modal.
 
 ## Tela de Lançamentos
 - Topo com titulo/subtitulo e botao "+ Novo Lançamento".
@@ -81,8 +88,8 @@
   - `Total Geral` (liquido da lista filtrada visivel) = somatorio de entradas menos somatorio de saidas.
   - `Total Pago` = somatorio de lancamentos `exit` com `isPaid = true` na lista filtrada visivel.
 - Tabela principal em surface card:
-  - Colunas: descricao, categoria, metodo, data, status, valor, acoes.
-  - Acoes por linha discretas (aparecem no hover/focus, acessiveis por teclado).
+  - Colunas: data, descricao, tipo, categoria, metodo, status (selo textual Pago/Pendente/Atrasado), valor, acoes. Ordenada por data. Saida paga nao usa riscado.
+  - Acoes por linha com `aria-label`; visiveis em toque (sem depender de hover) e acessiveis por teclado.
 - Gerenciamento de categorias nao ocorre aqui — exibir link/botao "Gerenciar categorias" → `/categories`.
 
 ## Tela de Categorias
@@ -107,7 +114,7 @@
 ## Tela de Panorama Anual
 - Tabela anual como elemento principal (12 linhas).
 - Valores alinhados a direita.
-- Grafico simples abaixo da tabela — reforco visual, sem interacao.
+- Grafico simples abaixo da tabela — reforco visual, sem interacao (hoje a tabela e o unico elemento; grafico fica como evolucao futura).
 
 ## Tela de Metas Financeiras
 - Lista vertical de metas.
@@ -126,7 +133,7 @@
 - Competencia mensal controlada pelo seletor global da sidebar.
 - Clicar "Gerar Mês": usa competencia mensal ativa, chama endpoint de geracao, exibe mensagem com qtd de transacoes criadas.
 - Abaixo, tabela com todas recorrencias cadastradas.
-- Colunas: descricao, tipo, grupo, valor, categoria, metodo, dia, status, inicio, fim, acoes.
+- Colunas (implementadas): descricao, categoria, metodo, dia, status, valor, acoes. Tipo, grupo, inicio e fim ficam no formulario (decisao 2026-12-12: tabela enxuta em vez das 11 colunas originais).
 - Acoes por linha discretas: editar, pausar, deletar, reativar (conforme status atual).
   - Clicar deletar: pedir confirmacao — transacoes vinculadas nao pagas serao removidas.
 - "Editar" abre formulario inline no topo da tabela com dados preenchidos.

@@ -37,14 +37,14 @@ export const sessionMiddleware = session({
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.session.userId) {
-    return res.status(401).json({ error: "Nao autenticado" });
+    return res.status(401).json({ error: "Não autenticado" });
   }
   next();
 }
 
 export async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   if (!req.session.userId) {
-    return res.status(401).json({ error: "Nao autenticado" });
+    return res.status(401).json({ error: "Não autenticado" });
   }
   try {
     const user = await storage.getUserById(req.session.userId);

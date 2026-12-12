@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
+import { corDaCategoria } from "../lib/cores";
+import { hojeISO } from "../lib/formato";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import { CartaoMetrica } from "../components/CartaoMetrica";
 import ModalLancamento, { type DadosLancamento } from "../components/ModalLancamento";
@@ -21,14 +23,6 @@ const formatarDiaMes = (dataISO: string) => {
   return `${dia}/${mes}`;
 };
 
-const paleta = [
-  "hsl(221, 83%, 53%)", // azul
-  "hsl(142, 71%, 45%)", // verde
-  "hsl(38, 92%, 50%)", // amarelo
-  "hsl(280, 67%, 55%)", // roxo
-  "hsl(0, 84%, 60%)", // vermelho
-  "hsl(215, 15%, 65%)", // cinza
-];
 
 type ResumoMes = {
   entriesCents: number;
@@ -90,27 +84,29 @@ export default function Dashboard() {
     return mapa;
   }, [categorias]);
 
-  const proximosVencimentos = useMemo(() => {
+  const pendentes = useMemo(() => {
     return [...transacoesSaida]
       .filter((t) => t.type === "exit" && !t.isPaid)
-      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-      .slice(0, 5);
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   }, [transacoesSaida]);
+
+  const proximosVencimentos = useMemo(() => pendentes.slice(0, 5), [pendentes]);
+  const hoje = hojeISO();
 
   const segmentos = useMemo(() => {
     const itens = categorySpend.filter((c) => c.spentCents > 0);
     const total = itens.reduce((acc, c) => acc + c.spentCents, 0);
-    if (!total) return { css: "conic-gradient(#e5e7eb 0 360deg)", itens: [] as any[] };
+    if (!total) return { css: "conic-gradient(hsl(var(--muted)) 0 360deg)", itens: [] as any[] };
 
     let acumulado = 0;
-    const partes = itens.map((c, idx) => {
+    const partes = itens.map((c) => {
       const proporcao = c.spentCents / total;
       const inicio = acumulado;
       acumulado += proporcao;
       const fim = acumulado;
       return {
         ...c,
-        cor: paleta[idx % paleta.length],
+        cor: corDaCategoria(c.categoryId),
         inicio,
         fim,
       };
@@ -163,7 +159,7 @@ export default function Dashboard() {
         acaoDireita={
           <button
             type="button"
-            className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring"
+            className="btn btn-primario"
             onClick={abrirModalNovo}
           >
             + Novo Lançamento
@@ -232,19 +228,21 @@ export default function Dashboard() {
         <div className="lg:col-span-3 surface-card p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-semibold">Próximos Vencimentos</h3>
-            <span className="text-xs text-muted-foreground">{proximosVencimentos.length} pendentes</span>
+            <span className="text-xs text-muted-foreground">
+              {pendentes.length === 1 ? "1 pendente" : `${pendentes.length} pendentes`}
+              {pendentes.length > proximosVencimentos.length ? ` · mostrando ${proximosVencimentos.length}` : ""}
+            </span>
           </div>
           <div className="space-y-0">
             {proximosVencimentos.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nenhuma pendência no mês selecionado.</p>
             ) : (
-              proximosVencimentos.map((t, idx) => (
+              proximosVencimentos.map((t, idx) => {
+                const vencido = String(t.date) < hoje;
+                return (
                 <div
                   key={t.id}
-                  className="flex items-center justify-between py-3 group hover:bg-muted/30 -mx-3 px-3 rounded-md transition-smooth"
-                  style={{
-                    borderBottom: idx < proximosVencimentos.length - 1 ? "1px solid rgba(0,0,0,0.03)" : "none",
-                  }}
+                  className="flex items-center justify-between py-3 group hover:bg-muted/30 -mx-3 px-3 rounded-md transition-smooth border-b border-border last:border-b-0"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0">
@@ -253,8 +251,13 @@ export default function Dashboard() {
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{t.description}</p>
                       <p className="text-xs text-muted-foreground truncate">
-                        {(t.categoryId ? mapaCategoriaPorId.get(t.categoryId) : null) ?? "Sem categoria"} · Vence{" "}
-                        {formatarDiaMes(t.date)}
+                        {(t.categoryId ? mapaCategoriaPorId.get(t.categoryId) : null) ?? "Sem categoria"} ·{" "}
+                        {vencido ? "Venceu" : "Vence"} {formatarDiaMes(t.date)}
+                        {vencido ? (
+                          <span className="ml-2 inline-flex items-center rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                            Vencido
+                          </span>
+                        ) : null}
                       </p>
                     </div>
                   </div>
@@ -262,7 +265,8 @@ export default function Dashboard() {
                     {formatarMoeda(t.amountCents)}
                   </span>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

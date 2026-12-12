@@ -1,5 +1,9 @@
+import Modal from "../components/Modal";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
+import { corDaCategoria } from "../lib/cores";
+import { plural } from "../lib/formato";
+import { Selo } from "../components/Selo";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import ModalConfirmacao from "../components/ModalConfirmacao";
 import { Plus, Pencil, Trash2, Tags } from "lucide-react";
@@ -30,14 +34,6 @@ const parsearCentavosDeTexto = (valor: string) => {
   return somenteDigitos ? parseInt(somenteDigitos, 10) : 0;
 };
 
-const cores = [
-  "hsl(221, 83%, 53%)",
-  "hsl(142, 71%, 45%)",
-  "hsl(38, 92%, 50%)",
-  "hsl(280, 67%, 55%)",
-  "hsl(0, 84%, 60%)",
-  "hsl(215, 15%, 65%)",
-];
 
 export default function Categories() {
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -152,7 +148,7 @@ export default function Categories() {
         acaoDireita={
           <button
             type="button"
-            className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring flex items-center gap-2"
+            className="btn btn-primario"
             onClick={abrirNovo}
           >
             <Plus className="w-4 h-4" />
@@ -168,14 +164,14 @@ export default function Categories() {
       ) : null}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {categorias.map((cat, idx) => {
-          const cor = cores[idx % cores.length];
+        {categorias.map((cat) => {
+          const cor = corDaCategoria(cat.id);
           const contagem = contagemPorId[cat.id] ?? 0;
           const largura = maxContagem ? Math.min(100, Math.round((contagem / maxContagem) * 100)) : 0;
           const inicial = cat.name.trim().slice(0, 1).toUpperCase() || "C";
 
           return (
-            <div key={cat.id} className="surface-card surface-card-hover p-5 group cursor-default">
+            <div key={cat.id} className="surface-card p-5 group cursor-default">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div
@@ -187,14 +183,14 @@ export default function Categories() {
                   </div>
                   <div className="min-w-0">
                     <p className="font-medium text-sm truncate">{cat.name}</p>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {contagem} {contagem === 1 ? "lançamento" : "lançamentos"} ·{" "}
-                      {cat.kind === "income" ? "Receita" : "Despesa"}
+                    <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
+                      <Selo tom="neutro">{cat.kind === "income" ? "Receita" : "Despesa"}</Selo>
+                      <span>{plural(contagem, "lançamento", "lançamentos")}</span>
                     </p>
                   </div>
                 </div>
 
-                <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
+                <div className="flex gap-0.5 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
                   <button
                     type="button"
                     className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground transition-smooth focus-ring"
@@ -214,9 +210,14 @@ export default function Categories() {
                 </div>
               </div>
 
-              <div className="mt-3 h-1 rounded-full bg-muted overflow-hidden">
+              <div
+                className="mt-3 h-1 rounded-full bg-muted overflow-hidden"
+                role="img"
+                aria-label={`Volume de lançamentos no mês: ${largura}% da categoria mais usada`}
+              >
                 <div className="h-full rounded-full" style={{ width: `${largura}%`, background: cor }} />
               </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">Volume no mês (comparado à categoria mais usada)</p>
 
               {cat.monthlyBudgetCents ? (
                 <div className="mt-3 text-xs text-muted-foreground flex items-center gap-2">
@@ -236,8 +237,8 @@ export default function Categories() {
       </div>
 
       {modalAberto ? (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setModalAberto(false)}>
-          <div className="surface-card w-full max-w-[420px] p-0" onClick={(e) => e.stopPropagation()}>
+        <Modal aoFechar={() => setModalAberto(false)} rotulo={editando ? "Editar Categoria" : "Nova Categoria"} largura="max-w-[420px]">
+          <div className="p-0">
             <div className="px-6 pt-6 pb-0">
               <h3 className="text-lg font-semibold">{editando ? "Editar Categoria" : "Nova Categoria"}</h3>
             </div>
@@ -250,7 +251,7 @@ export default function Categories() {
                     value={nome}
                     onChange={(e) => setNome(e.target.value)}
                     placeholder="Ex: Investimentos, Pets..."
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                    className="campo"
                   />
                 </label>
 
@@ -259,7 +260,7 @@ export default function Categories() {
                   <select
                     value={tipo}
                     onChange={(e) => setTipo(e.target.value as any)}
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                    className="campo"
                   >
                     <option value="expense">Despesa</option>
                     <option value="income">Receita</option>
@@ -276,7 +277,7 @@ export default function Categories() {
                       const centavos = parsearCentavosDeTexto(e.target.value);
                       setOrcamentoCentavos(e.target.value.trim() ? centavos : null);
                     }}
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                    className="campo tabular-nums"
                   />
                 </label>
               </div>
@@ -285,21 +286,21 @@ export default function Categories() {
                 <button
                   type="button"
                   onClick={() => setModalAberto(false)}
-                  className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                  className="btn btn-secundario"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={salvando}
-                  className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring disabled:opacity-60"
+                  className="btn btn-primario"
                 >
                   {salvando ? "Salvando..." : "Salvar Categoria"}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       <ModalConfirmacao

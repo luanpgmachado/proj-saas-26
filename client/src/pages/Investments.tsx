@@ -1,3 +1,5 @@
+import { formatarData } from "../lib/formato";
+import Modal from "../components/Modal";
 import { useState, useEffect } from "react";
 import { api } from "../lib/api";
 import ModalConfirmacao from "../components/ModalConfirmacao";
@@ -265,7 +267,7 @@ export default function Investments() {
         acaoDireita={
           <button
             type="button"
-            className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring flex items-center gap-2"
+            className="btn btn-primario"
             onClick={abrirNovoInvestimento}
           >
             <Plus className="w-4 h-4" />
@@ -283,10 +285,10 @@ export default function Investments() {
                 Total: <span className="font-semibold text-foreground">{formatCurrency(reserve?.currentCents ?? 0)}</span>
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                className="h-9 px-3 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                className="btn btn-secundario btn-sm"
                 onClick={abrirNovaReserva}
               >
                 {reserve ? "Editar" : "Criar"}
@@ -294,7 +296,7 @@ export default function Investments() {
               {reserve ? (
                 <button
                   type="button"
-                  className="h-9 px-3 rounded-md border border-input bg-surface text-sm font-medium text-destructive hover:bg-destructive/10 transition-smooth focus-ring"
+                  className="btn btn-perigo btn-sm"
                   onClick={() => setConfirmarExclusaoReserva(reserve.id)}
                 >
                   Excluir
@@ -302,7 +304,7 @@ export default function Investments() {
               ) : null}
               <button
                 type="button"
-                className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring"
+                className="btn btn-primario btn-sm"
                 onClick={abrirAporteReserva}
                 disabled={!reserve}
               >
@@ -310,7 +312,7 @@ export default function Investments() {
               </button>
               <button
                 type="button"
-                className="h-9 px-3 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                className="btn btn-secundario btn-sm"
                 onClick={carregarReserveContribs}
               >
                 {showReserveContribs ? "Ocultar Aportes" : "Ver Aportes"}
@@ -324,13 +326,13 @@ export default function Investments() {
               {reserveContributions.length === 0 ? (
                 <p className="text-sm text-muted-foreground mt-2">Nenhum aporte registrado.</p>
               ) : (
-                <div className="mt-3 overflow-x-auto">
+                <div className="mt-3 overflow-x-auto relative">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="text-xs text-muted-foreground uppercase tracking-wider">
-                        <th className="text-left font-medium px-4 py-2">Data</th>
-                        <th className="text-right font-medium px-4 py-2">Valor</th>
-                        <th className="text-right font-medium px-4 py-2 w-24"></th>
+                        <th scope="col" className="text-left font-medium px-4 py-2">Data</th>
+                        <th scope="col" className="text-right font-medium px-4 py-2">Valor</th>
+                        <th scope="col" className="text-right font-medium px-4 py-2 w-24"><span className="sr-only">Ações</span></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -342,7 +344,7 @@ export default function Investments() {
                             idx < reserveContributions.length - 1 ? "border-b border-border" : "",
                           ].join(" ")}
                         >
-                          <td className="px-4 py-2.5 text-muted-foreground tabular-nums">{c.date}</td>
+                          <td className="px-4 py-2.5 text-muted-foreground tabular-nums">{formatarData(c.date)}</td>
                           <td className="px-4 py-2.5 text-right tabular-nums font-medium">{formatCurrency(c.amountCents)}</td>
                           <td className="px-4 py-2.5 text-right">
                             <button
@@ -378,31 +380,31 @@ export default function Investments() {
                         Total: <span className="font-semibold text-foreground">{formatCurrency(inv.currentCents)}</span>
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        className="h-9 px-3 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                        className="btn btn-secundario btn-sm"
                         onClick={() => abrirEditarInvestimento(inv)}
                       >
                         Editar
                       </button>
                       <button
                         type="button"
-                        className="h-9 px-3 rounded-md border border-input bg-surface text-sm font-medium text-destructive hover:bg-destructive/10 transition-smooth focus-ring"
+                        className="btn btn-perigo btn-sm"
                         onClick={() => setConfirmarExclusaoInv(inv.id)}
                       >
                         Excluir
                       </button>
                       <button
                         type="button"
-                        className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring"
+                        className="btn btn-primario btn-sm"
                         onClick={() => abrirAporteInvestimento(inv.id)}
                       >
                         + Aporte
                       </button>
                       <button
                         type="button"
-                        className="h-9 px-3 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                        className="btn btn-secundario btn-sm"
                         onClick={() => carregarInvestmentContribs(inv.id)}
                       >
                         {expandedInvestment === inv.id ? "Ocultar Aportes" : "Ver Aportes"}
@@ -411,16 +413,16 @@ export default function Investments() {
                   </div>
 
                   {expandedInvestment === inv.id && investmentContribs[inv.id] ? (
-                    <div className="mt-4 overflow-x-auto">
+                    <div className="mt-4 overflow-x-auto relative">
                       {investmentContribs[inv.id].length === 0 ? (
                         <p className="text-sm text-muted-foreground">Nenhum aporte registrado.</p>
                       ) : (
                         <table className="w-full text-sm">
                           <thead>
                             <tr className="text-xs text-muted-foreground uppercase tracking-wider">
-                              <th className="text-left font-medium px-4 py-2">Data</th>
-                              <th className="text-right font-medium px-4 py-2">Valor</th>
-                              <th className="text-right font-medium px-4 py-2 w-24"></th>
+                              <th scope="col" className="text-left font-medium px-4 py-2">Data</th>
+                              <th scope="col" className="text-right font-medium px-4 py-2">Valor</th>
+                              <th scope="col" className="text-right font-medium px-4 py-2 w-24"><span className="sr-only">Ações</span></th>
                             </tr>
                           </thead>
                           <tbody>
@@ -432,7 +434,7 @@ export default function Investments() {
                                   idx < investmentContribs[inv.id].length - 1 ? "border-b border-border" : "",
                                 ].join(" ")}
                               >
-                                <td className="px-4 py-2.5 text-muted-foreground tabular-nums">{c.date}</td>
+                                <td className="px-4 py-2.5 text-muted-foreground tabular-nums">{formatarData(c.date)}</td>
                                 <td className="px-4 py-2.5 text-right tabular-nums font-medium">{formatCurrency(c.amountCents)}</td>
                                 <td className="px-4 py-2.5 text-right">
                                   <button
@@ -458,8 +460,8 @@ export default function Investments() {
       </div>
 
       {modalReserva ? (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setModalReserva(false)}>
-          <div className="surface-card w-full max-w-[520px] p-0" onClick={(e) => e.stopPropagation()}>
+        <Modal aoFechar={() => setModalReserva(false)} rotulo={reserve ? "Editar Reserva" : "Nova Reserva"} largura="max-w-[520px]">
+          <div className="p-0">
             <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
               <h3 className="text-lg font-semibold">{reserve ? "Editar Reserva" : "Nova Reserva"}</h3>
               <button
@@ -479,33 +481,33 @@ export default function Investments() {
                   value={formReserva.name}
                   onChange={(e) => setFormReserva({ name: e.target.value })}
                   required
-                  className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                  className="campo"
                 />
               </label>
               <div className="flex items-center justify-end gap-2 mt-6">
                 <button
                   type="button"
                   onClick={() => setModalReserva(false)}
-                  className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                  className="btn btn-secundario"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={salvandoReserva}
-                  className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring disabled:opacity-60"
+                  className="btn btn-primario"
                 >
                   {salvandoReserva ? "Salvando..." : "Salvar"}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       {modalInvestimento ? (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setModalInvestimento(false)}>
-          <div className="surface-card w-full max-w-[520px] p-0" onClick={(e) => e.stopPropagation()}>
+        <Modal aoFechar={() => setModalInvestimento(false)} rotulo={editandoInvestimento ? "Editar Investimento" : "Novo Investimento"} largura="max-w-[520px]">
+          <div className="p-0">
             <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
               <h3 className="text-lg font-semibold">{editandoInvestimento ? "Editar Investimento" : "Novo Investimento"}</h3>
               <button
@@ -525,33 +527,33 @@ export default function Investments() {
                   value={formInvestimento.name}
                   onChange={(e) => setFormInvestimento({ name: e.target.value })}
                   required
-                  className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                  className="campo"
                 />
               </label>
               <div className="flex items-center justify-end gap-2 mt-6">
                 <button
                   type="button"
                   onClick={() => setModalInvestimento(false)}
-                  className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                  className="btn btn-secundario"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={salvandoInvestimento}
-                  className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring disabled:opacity-60"
+                  className="btn btn-primario"
                 >
                   {salvandoInvestimento ? "Salvando..." : "Salvar"}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       {modalAporteReserva ? (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setModalAporteReserva(false)}>
-          <div className="surface-card w-full max-w-[520px] p-0" onClick={(e) => e.stopPropagation()}>
+        <Modal aoFechar={() => setModalAporteReserva(false)} rotulo="Aporte na Reserva" largura="max-w-[520px]">
+          <div className="p-0">
             <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
               <h3 className="text-lg font-semibold">Aporte na Reserva</h3>
               <button
@@ -572,7 +574,7 @@ export default function Investments() {
                     value={formAporte.date}
                     onChange={(e) => setFormAporte({ ...formAporte, date: e.target.value })}
                     required
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                    className="campo tabular-nums"
                   />
                 </label>
                 <label>
@@ -584,7 +586,7 @@ export default function Investments() {
                     value={formAporte.amountCents}
                     onChange={(e) => setFormAporte({ ...formAporte, amountCents: e.target.value })}
                     required
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                    className="campo tabular-nums"
                   />
                 </label>
               </div>
@@ -592,26 +594,26 @@ export default function Investments() {
                 <button
                   type="button"
                   onClick={() => setModalAporteReserva(false)}
-                  className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                  className="btn btn-secundario"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={salvandoAporte}
-                  className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring disabled:opacity-60"
+                  className="btn btn-primario"
                 >
                   {salvandoAporte ? "Salvando..." : "Salvar"}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       {modalAporteInvestimento !== null ? (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setModalAporteInvestimento(null)}>
-          <div className="surface-card w-full max-w-[520px] p-0" onClick={(e) => e.stopPropagation()}>
+        <Modal aoFechar={() => setModalAporteInvestimento(null)} rotulo="Aporte no Investimento" largura="max-w-[520px]">
+          <div className="p-0">
             <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
               <h3 className="text-lg font-semibold">Aporte no Investimento</h3>
               <button
@@ -632,7 +634,7 @@ export default function Investments() {
                     value={formAporte.date}
                     onChange={(e) => setFormAporte({ ...formAporte, date: e.target.value })}
                     required
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                    className="campo tabular-nums"
                   />
                 </label>
                 <label>
@@ -644,7 +646,7 @@ export default function Investments() {
                     value={formAporte.amountCents}
                     onChange={(e) => setFormAporte({ ...formAporte, amountCents: e.target.value })}
                     required
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                    className="campo tabular-nums"
                   />
                 </label>
               </div>
@@ -652,21 +654,21 @@ export default function Investments() {
                 <button
                   type="button"
                   onClick={() => setModalAporteInvestimento(null)}
-                  className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                  className="btn btn-secundario"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={salvandoAporte}
-                  className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring disabled:opacity-60"
+                  className="btn btn-primario"
                 >
                   {salvandoAporte ? "Salvando..." : "Salvar"}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       <ModalConfirmacao

@@ -43,13 +43,13 @@ const loginRateLimit = rateLimit({
 router.post("/auth/login", loginRateLimit, asyncHandler(async (req, res) => {
   const { email, senha } = req.body ?? {};
   if (typeof email !== "string" || typeof senha !== "string") {
-    return res.status(400).json({ error: "email e senha sao obrigatorios" });
+    return res.status(400).json({ error: "email e senha são obrigatórios" });
   }
 
   const user = await storage.getUserByEmail(email.trim().toLowerCase());
   const senhaValida = user ? await verifyPassword(senha, user.passwordHash) : false;
   if (!user || !senhaValida) {
-    return res.status(401).json({ error: "email ou senha invalidos" });
+    return res.status(401).json({ error: "email ou senha inválidos" });
   }
 
   req.session.regenerate((err) => {
@@ -68,9 +68,9 @@ router.post("/auth/logout", asyncHandler(async (req, res) => {
 }));
 
 router.get("/auth/me", asyncHandler(async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: "Nao autenticado" });
+  if (!req.session.userId) return res.status(401).json({ error: "Não autenticado" });
   const user = await storage.getUserById(req.session.userId);
-  if (!user) return res.status(401).json({ error: "Nao autenticado" });
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
   res.json({ id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin });
 }));
 
@@ -86,7 +86,7 @@ router.get("/auth/invites/:token", asyncHandler(async (req, res) => {
   const rawToken = getParamString(req.params.token);
   const found = await storage.getTokenByHash(hashToken(rawToken), "invite");
   if (!found || found.usedAt || isExpired(found.expiresAt)) {
-    return res.status(400).json({ error: "Convite invalido ou expirado" });
+    return res.status(400).json({ error: "Convite inválido ou expirado" });
   }
   res.json({ email: found.email });
 }));
@@ -95,17 +95,17 @@ router.post("/auth/invites/:token/redeem", asyncHandler(async (req, res) => {
   const rawToken = getParamString(req.params.token);
   const { name, senha } = req.body ?? {};
   if (typeof name !== "string" || !name.trim() || typeof senha !== "string" || !senha) {
-    return res.status(400).json({ error: "nome e senha sao obrigatorios" });
+    return res.status(400).json({ error: "nome e senha são obrigatórios" });
   }
 
   const found = await storage.getTokenByHash(hashToken(rawToken), "invite");
   if (!found || found.usedAt || isExpired(found.expiresAt)) {
-    return res.status(400).json({ error: "Convite invalido ou expirado" });
+    return res.status(400).json({ error: "Convite inválido ou expirado" });
   }
 
   const existente = await storage.getUserByEmail(found.email);
   if (existente) {
-    return res.status(400).json({ error: "Ja existe conta com esse email" });
+    return res.status(400).json({ error: "Já existe conta com esse email" });
   }
 
   const passwordHash = await hashPassword(senha);
@@ -123,7 +123,7 @@ router.post("/auth/invites/:token/redeem", asyncHandler(async (req, res) => {
 router.post("/auth/forgot-password", forgotPasswordRateLimit, asyncHandler(async (req, res) => {
   const { email } = req.body ?? {};
   if (typeof email !== "string") {
-    return res.status(400).json({ error: "email e obrigatorio" });
+    return res.status(400).json({ error: "email é obrigatório" });
   }
 
   const emailNormalizado = email.trim().toLowerCase();
@@ -147,14 +147,14 @@ router.post("/auth/forgot-password", forgotPasswordRateLimit, asyncHandler(async
     }
   })();
 
-  res.json({ message: "Se esse email tiver uma conta, enviamos um link de redefinicao." });
+  res.json({ message: "Se esse email tiver uma conta, enviamos um link de redefinição." });
 }));
 
 router.get("/auth/reset-password/:token", asyncHandler(async (req, res) => {
   const rawToken = getParamString(req.params.token);
   const found = await storage.getTokenByHash(hashToken(rawToken), "reset");
   if (!found || found.usedAt || isExpired(found.expiresAt)) {
-    return res.status(400).json({ error: "Link invalido ou expirado" });
+    return res.status(400).json({ error: "Link inválido ou expirado" });
   }
   res.json({ valid: true });
 }));
@@ -163,12 +163,12 @@ router.post("/auth/reset-password/:token", asyncHandler(async (req, res) => {
   const rawToken = getParamString(req.params.token);
   const { senha } = req.body ?? {};
   if (typeof senha !== "string" || !senha) {
-    return res.status(400).json({ error: "senha e obrigatoria" });
+    return res.status(400).json({ error: "senha é obrigatória" });
   }
 
   const found = await storage.getTokenByHash(hashToken(rawToken), "reset");
   if (!found || found.usedAt || isExpired(found.expiresAt) || !found.userId) {
-    return res.status(400).json({ error: "Link invalido ou expirado" });
+    return res.status(400).json({ error: "Link inválido ou expirado" });
   }
 
   const passwordHash = await hashPassword(senha);
@@ -190,13 +190,13 @@ router.get("/admin/users", requireAdmin, asyncHandler(async (req, res) => {
 router.post("/admin/users/invite", requireAdmin, asyncHandler(async (req, res) => {
   const { email } = req.body ?? {};
   if (typeof email !== "string" || !email.trim()) {
-    return res.status(400).json({ error: "email e obrigatorio" });
+    return res.status(400).json({ error: "email é obrigatório" });
   }
 
   const emailNormalizado = email.trim().toLowerCase();
   const existente = await storage.getUserByEmail(emailNormalizado);
   if (existente) {
-    return res.status(400).json({ error: "Ja existe conta com esse email" });
+    return res.status(400).json({ error: "Já existe conta com esse email" });
   }
 
   const rawToken = generateToken();
@@ -222,7 +222,7 @@ router.patch("/admin/users/:id", requireAdmin, asyncHandler(async (req, res) => 
   const { name, isAdmin } = req.body ?? {};
 
   if (id === req.session.userId && isAdmin === false) {
-    return res.status(400).json({ error: "Voce nao pode remover seu proprio acesso de admin" });
+    return res.status(400).json({ error: "Você não pode remover seu próprio acesso de admin" });
   }
 
   const patch: { name?: string; isAdmin?: boolean } = {};
@@ -230,21 +230,21 @@ router.patch("/admin/users/:id", requireAdmin, asyncHandler(async (req, res) => 
   if (typeof isAdmin === "boolean") patch.isAdmin = isAdmin;
 
   const updated = await storage.updateUser(id, patch);
-  if (!updated) return res.status(404).json({ error: "Usuario nao encontrado" });
+  if (!updated) return res.status(404).json({ error: "Usuário não encontrado" });
   res.json({ id: updated.id, email: updated.email, name: updated.name, isAdmin: updated.isAdmin });
 }));
 
 router.delete("/admin/users/:id", requireAdmin, asyncHandler(async (req, res) => {
   const id = parseInt(getParamString(req.params.id));
   if (id === req.session.userId) {
-    return res.status(400).json({ error: "Voce nao pode deletar a propria conta" });
+    return res.status(400).json({ error: "Você não pode deletar a própria conta" });
   }
 
   const alvo = await storage.getUserById(id);
-  if (!alvo) return res.status(404).json({ error: "Usuario nao encontrado" });
+  if (!alvo) return res.status(404).json({ error: "Usuário não encontrado" });
 
   const deleted = await storage.deleteUser(id);
-  if (!deleted) return res.status(404).json({ error: "Usuario nao encontrado" });
+  if (!deleted) return res.status(404).json({ error: "Usuário não encontrado" });
   await storage.deleteSessionsForUser(id);
   await storage.markInviteTokensUsedForEmail(alvo.email);
   res.json({ success: true });
@@ -263,14 +263,14 @@ router.post("/categories", asyncHandler(async (req, res) => {
 router.patch("/categories/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const category = await storage.updateCategory(parseInt(id), req.body);
-  if (!category) return res.status(404).json({ error: "Not found" });
+  if (!category) return res.status(404).json({ error: "Não encontrado" });
   res.json(category);
 }));
 
 router.delete("/categories/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const deleted = await storage.deleteCategory(parseInt(id));
-  if (!deleted) return res.status(404).json({ error: "Not found" });
+  if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
@@ -287,14 +287,14 @@ router.post("/payment-methods", asyncHandler(async (req, res) => {
 router.patch("/payment-methods/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const method = await storage.updatePaymentMethod(parseInt(id), req.body);
-  if (!method) return res.status(404).json({ error: "Not found" });
+  if (!method) return res.status(404).json({ error: "Não encontrado" });
   res.json(method);
 }));
 
 router.delete("/payment-methods/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const deleted = await storage.deletePaymentMethod(parseInt(id));
-  if (!deleted) return res.status(404).json({ error: "Not found" });
+  if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
@@ -322,14 +322,14 @@ router.post("/transactions", asyncHandler(async (req, res) => {
 router.patch("/transactions/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const transaction = await storage.updateTransaction(parseInt(id), req.body);
-  if (!transaction) return res.status(404).json({ error: "Not found" });
+  if (!transaction) return res.status(404).json({ error: "Não encontrado" });
   res.json(transaction);
 }));
 
 router.delete("/transactions/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const deleted = await storage.deleteTransaction(parseInt(id));
-  if (!deleted) return res.status(404).json({ error: "Not found" });
+  if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
@@ -346,14 +346,14 @@ router.post("/recurrences", asyncHandler(async (req, res) => {
 router.patch("/recurrences/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const recurrence = await storage.updateRecurrence(parseInt(id), req.body);
-  if (!recurrence) return res.status(404).json({ error: "Not found" });
+  if (!recurrence) return res.status(404).json({ error: "Não encontrado" });
   res.json(recurrence);
 }));
 
 router.delete("/recurrences/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const result = await storage.deleteRecurrence(parseInt(id));
-  if (!result) return res.status(404).json({ error: "Not found" });
+  if (!result) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true, ...result });
 }));
 
@@ -405,14 +405,14 @@ router.post("/goals", asyncHandler(async (req, res) => {
 router.patch("/goals/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const goal = await storage.updateGoal(parseInt(id), req.body);
-  if (!goal) return res.status(404).json({ error: "Not found" });
+  if (!goal) return res.status(404).json({ error: "Não encontrado" });
   res.json(goal);
 }));
 
 router.delete("/goals/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const deleted = await storage.deleteGoal(parseInt(id));
-  if (!deleted) return res.status(404).json({ error: "Not found" });
+  if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
@@ -434,13 +434,13 @@ router.post("/goals/:id/contributions", asyncHandler(async (req, res) => {
 router.delete("/goal-contributions/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const deleted = await storage.deleteGoalContribution(parseInt(id));
-  if (!deleted) return res.status(404).json({ error: "Not found" });
+  if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
 router.get("/reserve", asyncHandler(async (req, res) => {
   const reserve = await storage.getReserve();
-  if (!reserve) return res.status(404).json({ error: "No reserve found" });
+  if (!reserve) return res.status(404).json({ error: "Reserva não encontrada" });
   res.json(reserve);
 }));
 
@@ -452,14 +452,14 @@ router.post("/reserve", asyncHandler(async (req, res) => {
 router.patch("/reserve/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const reserve = await storage.updateReserve(parseInt(id), req.body);
-  if (!reserve) return res.status(404).json({ error: "Not found" });
+  if (!reserve) return res.status(404).json({ error: "Não encontrado" });
   res.json(reserve);
 }));
 
 router.delete("/reserve/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const deleted = await storage.deleteReserve(parseInt(id));
-  if (!deleted) return res.status(404).json({ error: "Not found" });
+  if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
@@ -483,7 +483,7 @@ router.post("/reserve/contributions", asyncHandler(async (req, res) => {
 router.delete("/reserve-contributions/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const deleted = await storage.deleteReserveContribution(parseInt(id));
-  if (!deleted) return res.status(404).json({ error: "Not found" });
+  if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
@@ -500,14 +500,14 @@ router.post("/investments", asyncHandler(async (req, res) => {
 router.patch("/investments/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const investment = await storage.updateInvestment(parseInt(id), req.body);
-  if (!investment) return res.status(404).json({ error: "Not found" });
+  if (!investment) return res.status(404).json({ error: "Não encontrado" });
   res.json(investment);
 }));
 
 router.delete("/investments/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const deleted = await storage.deleteInvestment(parseInt(id));
-  if (!deleted) return res.status(404).json({ error: "Not found" });
+  if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
@@ -529,7 +529,7 @@ router.post("/investments/:id/contributions", asyncHandler(async (req, res) => {
 router.delete("/investment-contributions/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
   const deleted = await storage.deleteInvestmentContribution(parseInt(id));
-  if (!deleted) return res.status(404).json({ error: "Not found" });
+  if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
