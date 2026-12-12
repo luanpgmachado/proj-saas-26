@@ -230,7 +230,7 @@ erDiagram
 - access_groups: id, workspaceId, name (unico por workspace), isSystem (grupos iniciais nao podem ser excluidos), createdAt.
 - access_group_permissions: id, groupId, permission (unico por grupo). Valor vem do catalogo de permissoes.
 - user_access_groups: id, userId, groupId (par unico).
-- refresh_tokens: id, userId, tokenHash (sha-256, unico), familyId, deviceName, expiresAt, lastUsedAt, revokedAt, createdAt.
+- refresh_tokens: id, userId, tokenHash (sha-256, unico), familyId, deviceName, expiresAt, lastUsedAt, revokedAt, createdAt. Indices em userId e familyId. SQL versionado: `scripts/migrations/v2.0.0/02_refresh_tokens.sql` (`DEV-436`).
 - audit_log: id, workspaceId, actorUserId, action, targetType, targetId, metadata (jsonb, sem segredos), createdAt.
 - tokens (existente, convite e reset de senha): sem mudanca. Convite passa a carregar workspace e grupo de destino em colunas novas `workspaceId` (nullable: nulo = criar workspace novo) e `groupId` (nullable), mais `workspaceName` (nullable, nome do workspace novo).
 

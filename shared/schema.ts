@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, integer, date, text, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, integer, date, text, boolean, timestamp, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
 export const categories = pgTable("categories", {
@@ -108,6 +108,22 @@ export const tokens = pgTable("tokens", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// DEV-436: refresh tokens rotativos do login por token (PWA e app). So o hash fica no banco.
+export const refreshTokens = pgTable("refresh_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+  familyId: varchar("family_id", { length: 64 }).notNull(),
+  deviceName: varchar("device_name", { length: 100 }),
+  expiresAt: timestamp("expires_at").notNull(),
+  lastUsedAt: timestamp("last_used_at"),
+  revokedAt: timestamp("revoked_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => ({
+  userIdx: index("refresh_tokens_user_id_idx").on(t.userId),
+  familyIdx: index("refresh_tokens_family_id_idx").on(t.familyId),
+}));
+
 export const categoriesRelations = relations(categories, ({ many }) => ({
   transactions: many(transactions),
   recurrences: many(recurrences),
@@ -202,3 +218,5 @@ export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 export type Token = typeof tokens.$inferSelect;
 export type InsertToken = typeof tokens.$inferInsert;
+export type RefreshToken = typeof refreshTokens.$inferSelect;
+export type InsertRefreshToken = typeof refreshTokens.$inferInsert;

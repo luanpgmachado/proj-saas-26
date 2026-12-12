@@ -145,5 +145,5 @@ MCP da Hostinger indisponivel:
 ### 8) Cabecalhos de seguranca e SPA (DEV-418, DEV-431)
 - O Express envia CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e, em producao, HSTS. `x-powered-by` desligado. CORS desligado em producao (use `CORS_ORIGIN` so se houver front em outra origem).
 - Validar: `curl -I https://meucontrole.cloud` deve listar os cabecalhos; console do navegador sem bloqueios de CSP.
-- Auth por token (v2.0.0): o segredo de assinatura do access token fica em variavel de ambiente no Coolify (nome definido na `DEV-436`), nunca no repositorio nem no bundle do cliente. Trocar o segredo invalida todos os access tokens (refresh continua valido).
+- Auth por token (v2.0.0): o segredo de assinatura do access token fica na variavel `ACCESS_TOKEN_SECRET` no Coolify (minimo 32 caracteres, ex: `openssl rand -hex 32`), nunca no repositorio nem no bundle do cliente. Sem ela, o servidor deriva a chave do `SESSION_SECRET` (HMAC com rotulo fixo), entao o deploy nao quebra; o recomendado e definir a variavel propria. Trocar o segredo invalida todos os access tokens (refresh continua valido).
 - `robots.txt` (`Disallow: /`) e `favicon.svg` vem de `client/public`. Rotas inexistentes ainda respondem 200 com a SPA (fallback `app.get("*")`); tratar 404 real so se necessario.

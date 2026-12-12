@@ -6,6 +6,15 @@ import { requireAuth, requireAdmin } from "./auth";
 import { hashPassword, verifyPassword } from "./passwords";
 import { generateToken, hashToken, isExpired, expiryFromNow } from "./tokens";
 import { sendInviteEmail, sendResetPasswordEmail } from "./email";
+import { createAccessToken } from "./accessTokens";
+import {
+  issueRefreshToken,
+  rotateRefreshToken,
+  revokeRefreshToken,
+  revokeAllRefreshTokensForUser,
+  normalizeDeviceName,
+} from "./refreshTokens";
+import type { User } from "@shared/schema";
 
 const router = Router();
 
@@ -67,11 +76,68 @@ router.post("/auth/logout", asyncHandler(async (req, res) => {
   });
 }));
 
-router.get("/auth/me", asyncHandler(async (req, res) => {
-  if (!req.session.userId) return res.status(401).json({ error: "Não autenticado" });
-  const user = await storage.getUserById(req.session.userId);
+router.get("/auth/me", requireAuth, asyncHandler(async (req, res) => {
+  const user = await storage.getUserById(req.userId!);
   if (!user) return res.status(401).json({ error: "Não autenticado" });
-  res.json({ id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin });
+  res.json(toAuthUser(user));
+}));
+
+// Login por token (PWA e app), DEV-436. Contrato em docs/canonicos/API_CONTRACT.md.
+function toAuthUser(user: User) {
+  return { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin };
+}
+
+function sendTokenPair(res: Response, user: User, refresh: { refreshToken: string; expiresAt: Date }) {
+  const access = createAccessToken(user.id);
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    accessToken: access.token,
+    accessTokenExpiresAt: access.expiresAt.toISOString(),
+    refreshToken: refresh.refreshToken,
+    refreshTokenExpiresAt: refresh.expiresAt.toISOString(),
+    user: toAuthUser(user),
+  });
+}
+
+const REFRESH_INVALIDO = { error: "Sessão expirada. Entre novamente." };
+
+router.post("/auth/mobile/login", loginRateLimit, asyncHandler(async (req, res) => {
+  const { email, senha, deviceName } = req.body ?? {};
+  if (typeof email !== "string" || typeof senha !== "string") {
+    return res.status(400).json({ error: "email e senha são obrigatórios" });
+  }
+
+  const user = await storage.getUserByEmail(email.trim().toLowerCase());
+  const senhaValida = user ? await verifyPassword(senha, user.passwordHash) : false;
+  if (!user || !senhaValida) {
+    return res.status(401).json({ error: "email ou senha inválidos" });
+  }
+
+  const refresh = await issueRefreshToken(user.id, normalizeDeviceName(deviceName));
+  sendTokenPair(res, user, refresh);
+}));
+
+router.post("/auth/mobile/refresh", asyncHandler(async (req, res) => {
+  const { refreshToken } = req.body ?? {};
+  if (typeof refreshToken !== "string" || !refreshToken) {
+    return res.status(400).json({ error: "refreshToken é obrigatório" });
+  }
+
+  const rotacao = await rotateRefreshToken(refreshToken);
+  if (!rotacao.ok) return res.status(401).json(REFRESH_INVALIDO);
+
+  const user = await storage.getUserById(rotacao.userId);
+  if (!user) return res.status(401).json(REFRESH_INVALIDO);
+  sendTokenPair(res, user, rotacao);
+}));
+
+router.post("/auth/mobile/logout", asyncHandler(async (req, res) => {
+  const { refreshToken } = req.body ?? {};
+  if (typeof refreshToken !== "string" || !refreshToken) {
+    return res.status(400).json({ error: "refreshToken é obrigatório" });
+  }
+  await revokeRefreshToken(refreshToken);
+  res.json({ success: true });
 }));
 
 const forgotPasswordRateLimit = rateLimit({
@@ -176,6 +242,7 @@ router.post("/auth/reset-password/:token", asyncHandler(async (req, res) => {
   await storage.markTokenUsed(found.id);
   await storage.markResetTokensUsedForUser(found.userId);
   await storage.deleteSessionsForUser(found.userId);
+  await revokeAllRefreshTokensForUser(found.userId);
 
   res.json({ success: true });
 }));
@@ -204,7 +271,7 @@ router.post("/admin/users/invite", requireAdmin, asyncHandler(async (req, res) =
     email: emailNormalizado,
     tokenHash: hashToken(rawToken),
     type: "invite",
-    createdByUserId: req.session.userId!,
+    createdByUserId: req.userId!,
     expiresAt: expiryFromNow(24 * 7),
   });
 
@@ -221,7 +288,7 @@ router.patch("/admin/users/:id", requireAdmin, asyncHandler(async (req, res) => 
   const id = parseInt(getParamString(req.params.id));
   const { name, isAdmin } = req.body ?? {};
 
-  if (id === req.session.userId && isAdmin === false) {
+  if (id === req.userId && isAdmin === false) {
     return res.status(400).json({ error: "Você não pode remover seu próprio acesso de admin" });
   }
 
@@ -236,7 +303,7 @@ router.patch("/admin/users/:id", requireAdmin, asyncHandler(async (req, res) => 
 
 router.delete("/admin/users/:id", requireAdmin, asyncHandler(async (req, res) => {
   const id = parseInt(getParamString(req.params.id));
-  if (id === req.session.userId) {
+  if (id === req.userId) {
     return res.status(400).json({ error: "Você não pode deletar a própria conta" });
   }
 

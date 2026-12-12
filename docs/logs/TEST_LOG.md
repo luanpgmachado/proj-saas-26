@@ -1,5 +1,12 @@
 # Registro de Testes
 
+## 2026-12-12 — DEV-436: login por token (access + refresh rotativo)
+- Ambiente: Postgres 16 local e descartável (porta 5499, banco `dev436`), schema do `main` via `drizzle-kit push` + `scripts/migrations/v2.0.0/02_refresh_tokens.sql` aplicado duas vezes (idempotente). API com `npx tsx server/index.ts`, `NODE_ENV` de desenvolvimento. Nada contra produção.
+- Schema: `drizzle-kit push` com o schema da branch sobre o banco migrado pelo SQL respondeu "No changes detected".
+- `scripts/tests/auth-token-e2e.mjs`: 50/50 PASS (cookie web, TokenPair, Bearer, tokens adulterado/expirado/outro segredo, rotação, reuso, corrida, logout, expiração do refresh, reset de senha, exclusão, rate limit).
+- Log do servidor sem tokens nem hashes.
+- `npx tsc -p tsconfig.server.json --noEmit`, `npx tsc --noEmit` e `npm run build`: OK.
+
 ## 2026-08-03 — Task 13: Docs + verificação e2e final de gestão de contas (convite, admin, recuperação de senha)
 - Ambiente: local (build produção — `npm run build` + `node dist/server.js`, `http://localhost:3001`), `DATABASE_URL` apontando para container Docker `financa-dev-db` (porta 5433, banco `financeiro_bl`). SMTP real (Hostinger, `noreply@meucontrole.cloud`) e `APP_URL=http://localhost:3001` setados via variável de ambiente do processo. Conta admin: `admin-teste@example.com` / `senha-forte-789` (criada na Task 7).
 - Contexto: nesta rodada, `client/src/pages/CreateAccount.tsx` já tinha o fix do commit `f52b072` ("navigate to dashboard after invite redemption") aplicado — uma rodada anterior desta mesma task havia sido reportada como BLOCKED por causa desse bug (conta era criada e logada, mas a tela ficava em branco em `/criar-conta` em vez de cair no dashboard). Esta rodada reexecuta o checklist completo do zero com o fix já aplicado.
