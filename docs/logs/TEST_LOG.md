@@ -1,5 +1,15 @@
 # Registro de Testes
 
+## 2026-12-12 — DEV-438: testes de isolamento entre workspaces (`npm test`)
+- Ambiente: nuvem (agente), Postgres 16 local e descartável (`financa_test`, porta 5510), `TEST_DATABASE_URL` apontando para ele. Nenhum banco de desenvolvimento ou produção usado.
+- Base: `main` em `1c7e20b` (PR #11, DEV-435, já com `workspace_id` no schema; sem o escopo por workspace da DEV-437).
+- `npm test`: 2 arquivos, 65 testes. **13 passam, 52 falham** (esperado até a DEV-437):
+  - Passam: casal (A2) enxerga os dados de A nos 7 recursos; A vê os próprios valores no resumo do mês; sem sessão, todas as leituras financeiras → 401; teste de cobertura (toda rota financeira de `routes.ts` tem caso); bloqueio: controle antes, A2 não afetado, desbloqueio volta a entrar.
+  - Falham por vazamento: B lista categorias, métodos, lançamentos, recorrências, metas, investimentos e reserva de A; edita (200) e apaga (200, ou 409/500 por FK) registros de A; lê, cria e apaga aportes de metas, investimentos e reserva de A; resumos mensal/anual de B somam valores de A; `/recurrences/generate` de B gera lançamentos da recorrência de A; filtro `workspaceId` na query não é ignorado.
+  - Falham pela ponte da DEV-435: criação via API (`POST`) responde 500 com mais de um workspace; referências cruzadas respondem 500 em vez de 400 (e PATCH de lançamento de B para categoria de A responde 200).
+  - Falham por bloqueio não verificado: sessão aberta de usuário bloqueado segue com 200 e grava; `/auth/me` 200; login 200 em vez de 403.
+- Compilação: `tsc` server e client sem erros; `npm run build` OK; `node dist/server.js` sobe com o `server/app.ts` novo (401 em `/api/categories` sem sessão, 200 em `/`).
+
 ## 2026-08-03 — Task 13: Docs + verificação e2e final de gestão de contas (convite, admin, recuperação de senha)
 - Ambiente: local (build produção — `npm run build` + `node dist/server.js`, `http://localhost:3001`), `DATABASE_URL` apontando para container Docker `financa-dev-db` (porta 5433, banco `financeiro_bl`). SMTP real (Hostinger, `noreply@meucontrole.cloud`) e `APP_URL=http://localhost:3001` setados via variável de ambiente do processo. Conta admin: `admin-teste@example.com` / `senha-forte-789` (criada na Task 7).
 - Contexto: nesta rodada, `client/src/pages/CreateAccount.tsx` já tinha o fix do commit `f52b072` ("navigate to dashboard after invite redemption") aplicado — uma rodada anterior desta mesma task havia sido reportada como BLOCKED por causa desse bug (conta era criada e logada, mas a tela ficava em branco em `/criar-conta` em vez de cair no dashboard). Esta rodada reexecuta o checklist completo do zero com o fix já aplicado.

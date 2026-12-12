@@ -142,3 +142,14 @@
 - Rodar uma vez, manualmente, com `DATABASE_URL` apontando pro banco certo (local ou producao):
   - `npx tsx -e "import('./server/storage.ts').then(async ({storage}) => { const u = await storage.getUserByEmail('seu@email.com'); if (!u) throw new Error('usuario nao encontrado'); await storage.updateUser(u.id, { isAdmin: true }); console.log('promovido:', u.id); process.exit(0); })"`
 - Depois disso, promover outros admins pela propria UI (`/admin/users`, editar, marcar "E admin").
+
+## 17) Testes automatizados (`npm test`)
+Testes de integracao da API com vitest + supertest (DEV-438). Hoje cobrem o isolamento entre workspaces em todas as rotas financeiras de `server/routes.ts` e o bloqueio de usuario.
+- Precisam de um banco Postgres **so para testes**: os testes apagam e recriam todas as tabelas a cada execucao.
+- `psql -U postgres -c "CREATE DATABASE financa_test;"` Cria o banco de teste (o nome precisa conter `test`).
+- `$env:TEST_DATABASE_URL="postgres://usuario:senha@localhost:5432/financa_test"` Aponta os testes para ele (bash: `export TEST_DATABASE_URL=...`).
+- `npm test` Roda tudo uma vez. `npm run test:watch` Roda em modo observacao.
+- Guardas: sem `TEST_DATABASE_URL`, com banco sem `test` no nome, com `NODE_ENV=production` ou com `TEST_DATABASE_URL` igual a `DATABASE_URL`/`REPLIT_DB_URL`, o `npm test` para antes de tocar em qualquer banco. `DATABASE_URL` e `REPLIT_DB_URL` do ambiente sao ignoradas durante os testes.
+- Nunca apontar `TEST_DATABASE_URL` para producao. O schema do banco de teste e criado por `drizzle-kit push` a partir de `shared/schema.ts`, so dentro do banco de teste.
+- Estrutura: `tests/helpers/cenario.ts` monta dois workspaces (A com dois usuarios, B com um) e os dados de A; `tests/isolamento-workspaces.test.ts` e `tests/bloqueio-usuario.test.ts` trazem os casos. Rota financeira nova em `routes.ts` sem teste de isolamento faz o teste "cobertura das rotas financeiras" falhar.
+- O app Express fica em `server/app.ts` (sem `listen`); `server/index.ts` so sobe a porta.
