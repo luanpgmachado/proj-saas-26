@@ -93,6 +93,7 @@ async function executarBackfillRecorrencias() {
     const [recorrenciaCriada] = await db
       .insert(recurrences)
       .values({
+        workspaceId: base.workspaceId,
         description: base.description,
         type: base.type,
         group: "installment",
