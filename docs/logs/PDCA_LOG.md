@@ -1,5 +1,11 @@
 # Registro PDCA
 
+## 2026-12-12 — Ensaio da migração v2.0.0, backup e rollback (DEV-439)
+- **Plan:** Fase 1 da v2.0.0. Preparar backup e restauração do banco de produção, ensaiar a migração completa numa cópia, conferir contagens e a aplicação sobre a cópia, e escrever rollback e passo a passo para o Luan executar a `DEV-442`. Regra: agente não acessa produção; ensaio com dados de teste em Postgres local.
+- **Do:** `docs/MIGRACAO_V2_PRODUCAO.md` (backup pelo container do Coolify, ensaio com a cópia real em Docker local, janela passo a passo, validação, rollback A e B). `scripts/db/ensaio/`: `dados_sinteticos_v1.sql`, `ensaio_migracao.sh` (só banco local) e `smoke_dados.mjs` (o que cada usuário vê, antes e depois). `migrations/rollback/` com os scripts de volta da `0001` e da `0002`. Links no RUNBOOK, INDEX e `migrations/README.md`; `.gitignore` sem dumps; `.gitattributes` com LF para `.sh`.
+- **Check:** Ensaio completo OK (detalhes em `TEST_LOG.md`): contagens iguais, verificações em zero, schema igual ao Drizzle, os dois usuários veem os mesmos dados na v1 e na v2, rollback A e B testados. A `0002` veio da branch do PR #10, ainda aberto.
+- **Act:** Achado: o código do `main` (desde o PR #11) não sobe sem a migração; não fazer Redeploy de produção antes da janela e conferir se o Coolify faz deploy automático. Luan: repetir o ensaio com o backup real, revisar o passo a passo e executar a `DEV-442`. Plano B do rollback fora da exceção do RUNBOOK: só com aprovação na hora. Migrações das Fases seguintes (`DEV-443`, `DEV-445`) entram no mesmo roteiro quando existirem.
+
 ## 2026-12-12 — Gráfico de evolução do ano no Panorama Anual (DEV-433)
 - **Plan:** Gráfico simples abaixo da tabela do Panorama Anual com entradas, saídas e saldo por mês, usando `getAnnualSummary` (sem mudança de API). Blueprint atualizado antes do código.
 - **Do:** `client/src/components/GraficoAnual.tsx` (SVG próprio, sem biblioteca nova; cores só por token; saídas hachuradas; saldo em linha; `role="img"` + `aria-label` com melhor/pior mês; estado vazio; sem animação e sem interação) e uso em `AnnualView.tsx`. `UX_BLUEPRINT.md`: seção do Panorama Anual descreve o gráfico.

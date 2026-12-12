@@ -10,3 +10,8 @@ drizzle/
 .superpowers/sdd/
 .codex/napkin.md
 .codex/skills/design-frontend-claude-code/SKILL.md
+# Backups de banco nunca vao para o repositorio (DEV-439)
+*.dump
+!replit.dump
+backups/
+ensaio-saida/

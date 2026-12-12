@@ -62,6 +62,8 @@ Regras da excecao:
 - Execucao (`DEV-442`): janela combinada; aplicar scripts na ordem; redeploy no Coolify.
 - Validacao pos-execucao: os dois usuarios atuais entram e veem os mesmos dados; contagens batem com o ensaio; nenhuma linha financeira com `workspaceId` nulo.
 - Registro: resultado do ensaio em `docs/logs/TEST_LOG.md`; execucao em `docs/logs/PDCA_LOG.md`.
+- Passo a passo (backup, ensaio com copia real, janela, validacao e rollback): `docs/MIGRACAO_V2_PRODUCAO.md`.
+- Codigo e banco andam juntos: o codigo da v2 nao sobe sem a migracao, e o da v1 nao grava sobre o banco migrado. Nao fazer Redeploy de producao com o `main` da v2 antes da janela; no rollback, voltar banco e codigo.
 - Scripts: pasta `migrations/` (convencao, ordem e comandos em `migrations/README.md`). Conferencia: `scripts/db/contagem_linhas.sql` antes e depois, e `scripts/db/verificar_0001.sql` apos a 0001.
 
 ### 1) Sincronizacao com GitHub

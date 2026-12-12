@@ -24,4 +24,14 @@ psql "$DATABASE_URL" -f scripts/db/contagem_linhas.sql        # depois: deve bat
 psql "$DATABASE_URL" -f scripts/db/verificar_0001.sql         # toda linha "problemas" = 0
 ```
 
-Em producao: so o Luan executa, depois de backup e ensaio em copia (DEV-439), na janela da DEV-442.
+Ensaio completo numa copia (contagem antes, todos os `NNNN_*.sql` em ordem, reaplicacao, contagem depois e verificacoes) num comando: `scripts/db/ensaio/ensaio_migracao.sh` (so aceita banco local).
+
+## Rollback (`rollback/`)
+| Arquivo | Desfaz |
+|---|---|
+| `rollback/0002_refresh_tokens_down.sql` | `0002` (remove `refresh_tokens`) |
+| `rollback/0001_multiusuario_workspaces_down.sql` | `0001`, mantendo lancamentos novos; recusa se houver mais de um workspace ou usuario bloqueado |
+
+Rodar na ordem inversa (0002 antes da 0001). O rollback padrao e restaurar o backup; os scripts de volta sao o plano B e exigem aprovacao do Luan na hora (fora da excecao do RUNBOOK).
+
+Em producao: so o Luan executa, depois de backup e ensaio em copia (DEV-439), na janela da DEV-442. Passo a passo completo, com backup e rollback: `docs/MIGRACAO_V2_PRODUCAO.md`.
