@@ -19,6 +19,13 @@
 
 ## Regra de seguranca de dados (deploy)
 - Regra canonica e checklist: `docs/canonicos/RUNBOOK.md` (Guardrail obrigatorio e Banco de dados).
-- Proibido alterar banco producao neste fluxo.
+- Proibido alterar banco producao neste fluxo. Excecao unica: migracao multiusuario da release v2.0.0, aprovada em 2026-12-12, com backup, ensaio em copia e execucao pelo Luan (detalhes no RUNBOOK).
 - Nunca executar em producao: `npm run db:push`, `npm run db:seed`, scripts de backfill, SQL manual de `INSERT/UPDATE/DELETE/DDL`.
 - Antes de deploy: validar destino do banco (`DATABASE_URL`/`REPLIT_DB_URL`).
+
+## Regras de multiusuario e acesso (v2.0.0)
+- Todo dado financeiro e escopado por workspace; nenhuma funcao de leitura ou escrita financeira sem `workspaceId`.
+- Permissao e verificada no backend em toda rota; esconder botao no frontend nao substitui a verificacao.
+- Nao existe cadastro aberto; conta nasce so por convite da secao Acessos.
+- Senha, token e hash nunca aparecem em log, resposta de API, `audit_log` ou mensagem de erro.
+- Mudanca em auth, permissoes ou escopo exige teste de isolamento entre workspaces (usuario A nunca le nem altera dado de B).

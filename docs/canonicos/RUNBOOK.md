@@ -41,6 +41,27 @@ Ambiente atual:
   - `npm run db:seed`
   - `tsx server/backfill_recorrencias.ts`
   - SQL manual com alteracao de dados/estrutura.
+- Unica excecao vigente: migracao multiusuario da release v2.0.0 (secao abaixo).
+
+### Excecao aprovada: migracao multiusuario v2.0.0 (2026-12-12)
+Aprovada pelo Luan em 2026-12-12. Vale so para os scripts SQL versionados da release v2.0.0 abaixo; qualquer outro script ou alteracao em producao precisa de nova aprovacao explicita.
+
+Escopo coberto:
+1. Multiusuario: `workspaces`, `workspace_members`, `users.status`, `users.lastLoginAt`, `workspaceId` nas tabelas financeiras (workspace "Familia" com os dados atuais) — `DEV-435`.
+2. Auth por token: `refresh_tokens` — `DEV-436`.
+3. Grupos e auditoria: `access_groups`, `access_group_permissions`, `user_access_groups`, colunas novas em `tokens` e `audit_log` — `DEV-443`, `DEV-445`. Incluido por coerencia com a decisao de 12/12; confirmar no review do PR da DEV-434.
+
+Regras da excecao:
+- Forma: SQL versionado no repositorio (revisado em PR). Continua proibido em producao: `npm run db:push`, `npm run db:seed`, `tsx server/backfill_recorrencias.ts` e SQL manual fora dos scripts versionados.
+- Quem executa em producao: somente o Luan. Agentes preparam, ensaiam e revisam; nao executam em producao.
+- Antes de executar (`DEV-439`):
+  1. Backup completo do banco de producao (`pg_dump`), guardado fora do servidor; testar a restauracao.
+  2. Ensaio completo numa copia do banco (Postgres local/descartavel): rodar todos os scripts, conferir contagem de linhas por tabela antes e depois, subir a aplicacao sobre a copia e validar login dos usuarios atuais.
+  3. Testes de isolamento entre workspaces verdes (`DEV-438`).
+  4. Plano de rollback escrito (restaurar backup) e passo a passo revisado pelo Luan.
+- Execucao (`DEV-442`): janela combinada; aplicar scripts na ordem; redeploy no Coolify.
+- Validacao pos-execucao: os dois usuarios atuais entram e veem os mesmos dados; contagens batem com o ensaio; nenhuma linha financeira com `workspaceId` nulo.
+- Registro: resultado do ensaio em `docs/logs/TEST_LOG.md`; execucao em `docs/logs/PDCA_LOG.md`.
 
 ### 1) Sincronizacao com GitHub
 ```powershell
@@ -113,7 +134,7 @@ MCP da Hostinger indisponivel:
 ### 6) Banco de dados
 - API exige `DATABASE_URL` (ou `REPLIT_DB_URL`).
 - Recomendado: criar PostgreSQL no Coolify e usar `internal_db_url` como `DATABASE_URL`.
-- Nao executar migracoes/escritas de banco em producao neste fluxo.
+- Nao executar migracoes/escritas de banco em producao neste fluxo (excecao unica: migracao multiusuario v2.0.0, ver Guardrail).
 - Se schema/provisionamento incorreto, abrir incidente de infra e tratar fora do deploy padrao.
 
 ### 7) Validacao final
@@ -124,4 +145,5 @@ MCP da Hostinger indisponivel:
 ### 8) Cabecalhos de seguranca e SPA (DEV-418, DEV-431)
 - O Express envia CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e, em producao, HSTS. `x-powered-by` desligado. CORS desligado em producao (use `CORS_ORIGIN` so se houver front em outra origem).
 - Validar: `curl -I https://meucontrole.cloud` deve listar os cabecalhos; console do navegador sem bloqueios de CSP.
+- Auth por token (v2.0.0): o segredo de assinatura do access token fica em variavel de ambiente no Coolify (nome definido na `DEV-436`), nunca no repositorio nem no bundle do cliente. Trocar o segredo invalida todos os access tokens (refresh continua valido).
 - `robots.txt` (`Disallow: /`) e `favicon.svg` vem de `client/public`. Rotas inexistentes ainda respondem 200 com a SPA (fallback `app.get("*")`); tratar 404 real so se necessario.
