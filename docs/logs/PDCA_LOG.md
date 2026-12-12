@@ -1,5 +1,17 @@
 # Registro PDCA
 
+## 2026-12-12 — Auditoria de front-end e UX: projeto e issues no Linear (P-DEV-9)
+- **Plan:** Transformar os achados da auditoria de front-end de 2026-12-11 (HEAD `984924f`) em um projeto no Linear, com uma issue por tarefa técnica. Decisões do dono do produto: mobile entra no escopo; o azul atual (`221 83% 53%`) permanece como cor de marca, nomeado nos tokens. Doc canônico primeiro (`CONTEXT.md`, `UX_BLUEPRINT.md`, `RULES.md`).
+- **Do:**
+  - Linear: projeto **Finança Familiar — Auditoria Front-end e UX (2026-12)** (`P-DEV-9`, time Dev-luan).
+  - Onda 0, Governança: `DEV-411` (bloqueia mobile, contraste, data, status, skip link, identidade, motion e alinhamento do blueprint).
+  - Onda 1, Quick wins: `DEV-412` foco visível, `DEV-413` contraste AA, `DEV-414` data e ordenação, `DEV-415` status textual, `DEV-416` vencidos no Dashboard, `DEV-417` login e telas públicas, `DEV-418` favicon e meta, `DEV-419` código morto e layout.
+  - Onda 2, Acessibilidade e mobile: `DEV-420` modal acessível, `DEV-421` teclado e skip link, `DEV-422` responsividade mobile.
+  - Onda 3, Design system e identidade: `DEV-423` componentes base, `DEV-424` identidade, `DEV-425` self-host da Inter, `DEV-426` motion, `DEV-427` cores do donut e do Anual, `DEV-428` blueprint × código.
+  - Fora do papel Frontend: `DEV-429` rate limit de login, `DEV-430` `db:seed`, `DEV-431` cabeçalhos de segurança, `DEV-432` acentuação das mensagens da API.
+- **Check:** 22 issues no projeto, uma por tarefa do plano priorizado (itens 1–17, Onda 0 e 4 itens de Backend/Infra). Nenhuma alteração em `server/`, no contrato de API ou em produção.
+- **Act:** Atualizar `CONTEXT.md` e `UX_BLUEPRINT.md` (`DEV-411`) antes do código de mobile, identidade e motion. Itens 1, 2, 6, 7 e 8 não dependem de doc e podem sair no primeiro PR de Frontend. O relatório `AUDITORIA_FRONTEND_2026-12-11.md` ficou só no scratchpad da sessão de auditoria; os achados F1–F17 estão nas notas de cada issue.
+
 ## 2026-04-16 — Leitura rápida no Dashboard e Lançamentos (DEV-222, DEV-223)
 - **Plan:** Registrar projeto/escopo no Linear antes da execução, atualizar docs canônicos e implementar melhoria de leitura operacional sem alterar API.
 - **Do:**
