@@ -275,6 +275,7 @@ erDiagram
 ## Regras de multiusuario (dados)
 - Toda linha financeira pertence a um workspace; nenhuma consulta financeira roda sem filtro por `workspaceId`.
 - `workspaceId` vem do vinculo do usuario autenticado, nunca do corpo da requisicao.
+- Barreira de isolamento (decisao 2026-12-12, DEV-437): filtro na aplicacao, sem RLS no Postgres na v2.0.0. Toda funcao financeira de `server/storage.ts` exige `workspaceId` (o TypeScript nao compila sem ele) e o workspace e resolvido num ponto unico (`server/workspace.ts`); os testes de isolamento (DEV-438) cobrem cada rota. RLS ficou de fora porque o app usa um unico role dono das tabelas (que ignora RLS sem `FORCE ROW LEVEL SECURITY`) e um pool compartilhado: exigiria `SET LOCAL` do workspace numa transacao em toda requisicao, com risco de configuracao vazar entre conexoes do pool, e politicas tambem para o role `report_readonly`. Reavaliar se surgir acesso ao banco fora do backend ou muitos workspaces.
 - Referencias cruzadas ficam no mesmo workspace (ex: categoria e metodo de um lancamento sao do mesmo workspace do lancamento).
 - Enquanto tiver membros, workspace tem ao menos um `owner` e ao menos um membro no grupo Administrador.
 - Usuario `blocked` nao autentica; ao bloquear, sessoes e refresh tokens do usuario sao revogados.

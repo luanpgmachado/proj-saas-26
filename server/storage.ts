@@ -39,7 +39,7 @@ import {
   type InsertToken,
 } from "@shared/schema";
 import { db, pool } from "./db";
-import { eq, and, gte, lte, isNotNull, isNull } from "drizzle-orm";
+import { eq, and, gte, lte, isNotNull, isNull, inArray } from "drizzle-orm";
 
 class HttpError extends Error {
   statusCode: number;
@@ -200,68 +200,111 @@ function assertRecurrenceRules(data: {
   }
 }
 
+// Escopo por workspace (DEV-437, v2.0.0): toda funcao financeira recebe `workspaceId`
+// como primeiro argumento, vindo do vinculo do usuario autenticado (server/workspace.ts).
+// Leitura, edicao e exclusao filtram por ele; registro de outro workspace e tratado como
+// inexistente (rota responde 404). Referencia a categoria, metodo ou recorrencia de outro
+// workspace responde 400.
 export interface IStorage {
-  getCategories(): Promise<Category[]>;
-  createCategory(category: InsertCategory): Promise<Category>;
-  updateCategory(id: number, category: Partial<InsertCategory>): Promise<Category | undefined>;
-  deleteCategory(id: number): Promise<boolean>;
-  getPaymentMethods(): Promise<PaymentMethod[]>;
-  createPaymentMethod(method: InsertPaymentMethod): Promise<PaymentMethod>;
-  updatePaymentMethod(id: number, method: Partial<InsertPaymentMethod>): Promise<PaymentMethod | undefined>;
-  deletePaymentMethod(id: number): Promise<boolean>;
-  getTransactions(filters: { month?: string; categoryId?: number; methodId?: number; type?: string; group?: string }): Promise<Transaction[]>;
-  createTransaction(transaction: InsertTransaction): Promise<Transaction>;
-  updateTransaction(id: number, transaction: Partial<InsertTransaction>): Promise<Transaction | undefined>;
-  deleteTransaction(id: number): Promise<boolean>;
-  getRecurrences(): Promise<Recurrence[]>;
-  createRecurrence(recurrence: InsertRecurrence): Promise<Recurrence>;
-  updateRecurrence(id: number, recurrence: Partial<InsertRecurrence>): Promise<Recurrence | undefined>;
-  deleteRecurrence(id: number): Promise<{ deletedUnpaidTransactions: number; detachedPaidTransactions: number } | undefined>;
-  generateRecurrenceTransactions(month: string): Promise<Transaction[]>;
-  getMonthSummary(month: string): Promise<{ entriesCents: number; exitsCents: number; paidExitsCents: number; balanceCents: number; realBalanceCents: number }>;
-  getCategorySpend(month: string): Promise<{ categoryId: number; categoryName: string; budgetCents: number | null; spentCents: number; diffCents: number }[]>;
-  getGoals(): Promise<(Goal & { currentCents: number; progressPercent: number })[]>;
-  createGoal(goal: InsertGoal): Promise<Goal>;
-  updateGoal(id: number, goal: Partial<InsertGoal>): Promise<Goal | undefined>;
-  deleteGoal(id: number): Promise<boolean>;
-  getGoalContributions(goalId: number): Promise<GoalContribution[]>;
-  createGoalContribution(contribution: InsertGoalContribution): Promise<GoalContribution>;
-  deleteGoalContribution(id: number): Promise<boolean>;
-  getReserve(): Promise<(Reserve & { currentCents: number }) | undefined>;
-  createReserve(reserve: InsertReserve): Promise<Reserve>;
-  updateReserve(id: number, reserve: Partial<InsertReserve>): Promise<Reserve | undefined>;
-  deleteReserve(id: number): Promise<boolean>;
-  getReserveContributions(): Promise<ReserveContribution[]>;
-  createReserveContribution(contribution: InsertReserveContribution): Promise<ReserveContribution>;
-  deleteReserveContribution(id: number): Promise<boolean>;
-  getInvestments(): Promise<(Investment & { currentCents: number })[]>;
-  createInvestment(investment: InsertInvestment): Promise<Investment>;
-  updateInvestment(id: number, investment: Partial<InsertInvestment>): Promise<Investment | undefined>;
-  deleteInvestment(id: number): Promise<boolean>;
-  getInvestmentContributions(investmentId: number): Promise<InvestmentContribution[]>;
-  createInvestmentContribution(contribution: InsertInvestmentContribution): Promise<InvestmentContribution>;
-  deleteInvestmentContribution(id: number): Promise<boolean>;
-  getAnnualSummary(year: string): Promise<{ month: string; entriesCents: number; exitsCents: number; balanceCents: number }[]>;
+  getWorkspaceIdDoUsuario(userId: number): Promise<number | undefined>;
+  getCategories(workspaceId: number): Promise<Category[]>;
+  createCategory(workspaceId: number, category: SemWorkspace<InsertCategory>): Promise<Category>;
+  updateCategory(workspaceId: number, id: number, category: Partial<InsertCategory>): Promise<Category | undefined>;
+  deleteCategory(workspaceId: number, id: number): Promise<boolean>;
+  getPaymentMethods(workspaceId: number): Promise<PaymentMethod[]>;
+  createPaymentMethod(workspaceId: number, method: SemWorkspace<InsertPaymentMethod>): Promise<PaymentMethod>;
+  updatePaymentMethod(workspaceId: number, id: number, method: Partial<InsertPaymentMethod>): Promise<PaymentMethod | undefined>;
+  deletePaymentMethod(workspaceId: number, id: number): Promise<boolean>;
+  getTransactions(workspaceId: number, filters: { month?: string; categoryId?: number; methodId?: number; type?: string; group?: string }): Promise<Transaction[]>;
+  createTransaction(workspaceId: number, transaction: SemWorkspace<InsertTransaction>): Promise<Transaction>;
+  updateTransaction(workspaceId: number, id: number, transaction: Partial<InsertTransaction>): Promise<Transaction | undefined>;
+  deleteTransaction(workspaceId: number, id: number): Promise<boolean>;
+  getRecurrences(workspaceId: number): Promise<Recurrence[]>;
+  createRecurrence(workspaceId: number, recurrence: SemWorkspace<InsertRecurrence>): Promise<Recurrence>;
+  updateRecurrence(workspaceId: number, id: number, recurrence: Partial<InsertRecurrence>): Promise<Recurrence | undefined>;
+  deleteRecurrence(workspaceId: number, id: number): Promise<{ deletedUnpaidTransactions: number; detachedPaidTransactions: number } | undefined>;
+  generateRecurrenceTransactions(workspaceId: number, month: string): Promise<Transaction[]>;
+  getMonthSummary(workspaceId: number, month: string): Promise<{ entriesCents: number; exitsCents: number; paidExitsCents: number; balanceCents: number; realBalanceCents: number }>;
+  getCategorySpend(workspaceId: number, month: string): Promise<{ categoryId: number; categoryName: string; budgetCents: number | null; spentCents: number; diffCents: number }[]>;
+  getGoals(workspaceId: number): Promise<(Goal & { currentCents: number; progressPercent: number })[]>;
+  createGoal(workspaceId: number, goal: SemWorkspace<InsertGoal>): Promise<Goal>;
+  updateGoal(workspaceId: number, id: number, goal: Partial<InsertGoal>): Promise<Goal | undefined>;
+  deleteGoal(workspaceId: number, id: number): Promise<boolean>;
+  getGoalContributions(workspaceId: number, goalId: number): Promise<GoalContribution[] | undefined>;
+  createGoalContribution(workspaceId: number, goalId: number, contribution: Omit<InsertGoalContribution, "goalId">): Promise<GoalContribution | undefined>;
+  deleteGoalContribution(workspaceId: number, id: number): Promise<boolean>;
+  getReserve(workspaceId: number): Promise<(Reserve & { currentCents: number }) | undefined>;
+  createReserve(workspaceId: number, reserve: SemWorkspace<InsertReserve>): Promise<Reserve>;
+  updateReserve(workspaceId: number, id: number, reserve: Partial<InsertReserve>): Promise<Reserve | undefined>;
+  deleteReserve(workspaceId: number, id: number): Promise<boolean>;
+  getReserveContributions(workspaceId: number): Promise<ReserveContribution[]>;
+  createReserveContribution(workspaceId: number, reserveId: number, contribution: Omit<InsertReserveContribution, "reserveId">): Promise<ReserveContribution | undefined>;
+  deleteReserveContribution(workspaceId: number, id: number): Promise<boolean>;
+  getInvestments(workspaceId: number): Promise<(Investment & { currentCents: number })[]>;
+  createInvestment(workspaceId: number, investment: SemWorkspace<InsertInvestment>): Promise<Investment>;
+  updateInvestment(workspaceId: number, id: number, investment: Partial<InsertInvestment>): Promise<Investment | undefined>;
+  deleteInvestment(workspaceId: number, id: number): Promise<boolean>;
+  getInvestmentContributions(workspaceId: number, investmentId: number): Promise<InvestmentContribution[] | undefined>;
+  createInvestmentContribution(workspaceId: number, investmentId: number, contribution: Omit<InsertInvestmentContribution, "investmentId">): Promise<InvestmentContribution | undefined>;
+  deleteInvestmentContribution(workspaceId: number, id: number): Promise<boolean>;
+  getAnnualSummary(workspaceId: number, year: string): Promise<{ month: string; entriesCents: number; exitsCents: number; balanceCents: number }[]>;
 }
 
 export class DatabaseStorage implements IStorage {
-  // Ponte temporaria da DEV-435 (v2.0.0). Enquanto as consultas nao sao escopadas
-  // pelo workspace do usuario autenticado (DEV-437), toda escrita financeira vai
-  // para o unico workspace existente ("Família", criado pela migracao 0001 ou
-  // pelo seed). Com mais de um workspace a ponte recusa, para nunca gravar no
-  // workspace errado.
+  // Workspace do usuario pelo vinculo (na v2.0.0 cada usuario tem exatamente um).
+  async getWorkspaceIdDoUsuario(userId: number): Promise<number | undefined> {
+    const [vinculo] = await db
+      .select({ workspaceId: workspaceMembers.workspaceId })
+      .from(workspaceMembers)
+      .where(eq(workspaceMembers.userId, userId))
+      .limit(1);
+    return vinculo?.workspaceId;
+  }
+
+  // Ponte da DEV-435, agora usada so por createUser: usuario novo entra no unico
+  // workspace existente. Com mais de um workspace recusa, para nunca vincular ao
+  // workspace errado. O convite com workspace de destino vem na DEV-443.
   async getWorkspacePadraoId(): Promise<number> {
     const existentes = await db.select({ id: workspaces.id }).from(workspaces).orderBy(workspaces.id).limit(2);
     if (existentes.length === 0) {
       throw new HttpError(500, "Nenhum workspace cadastrado. Rode a migração 0001 ou o seed.");
     }
     if (existentes.length > 1) {
-      throw new HttpError(500, "Há mais de um workspace e o escopo por usuário ainda não existe (DEV-437).");
+      throw new HttpError(500, "Há mais de um workspace: o convite ainda não define o workspace de destino (DEV-443).");
     }
     return existentes[0].id;
   }
 
-  private async generateRecurrenceTransactionsForMonth(month: string, recurrenceId?: number): Promise<Transaction[]> {
+  // Referencias cruzadas ficam no mesmo workspace (MODELO_DADOS, Regras de multiusuario).
+  // So confere os campos presentes e nao nulos; id de outro workspace ou inexistente = 400.
+  private async assertReferenciasDoWorkspace(
+    workspaceId: number,
+    refs: { categoryId?: number | null; paymentMethodId?: number | null; recurrenceId?: number | null },
+  ): Promise<void> {
+    if (refs.categoryId !== undefined && refs.categoryId !== null) {
+      const [found] = await db
+        .select({ id: categories.id })
+        .from(categories)
+        .where(and(eq(categories.id, refs.categoryId), eq(categories.workspaceId, workspaceId)));
+      if (!found) throw new HttpError(400, "categoryId inválido");
+    }
+    if (refs.paymentMethodId !== undefined && refs.paymentMethodId !== null) {
+      const [found] = await db
+        .select({ id: paymentMethods.id })
+        .from(paymentMethods)
+        .where(and(eq(paymentMethods.id, refs.paymentMethodId), eq(paymentMethods.workspaceId, workspaceId)));
+      if (!found) throw new HttpError(400, "paymentMethodId inválido");
+    }
+    if (refs.recurrenceId !== undefined && refs.recurrenceId !== null) {
+      const [found] = await db
+        .select({ id: recurrences.id })
+        .from(recurrences)
+        .where(and(eq(recurrences.id, refs.recurrenceId), eq(recurrences.workspaceId, workspaceId)));
+      if (!found) throw new HttpError(400, "recurrenceId inválido");
+    }
+  }
+
+  private async generateRecurrenceTransactionsForMonth(workspaceId: number, month: string, recurrenceId?: number): Promise<Transaction[]> {
     const parsed = parseYearMonth(month);
     if (!parsed) {
       throw new Error("month inválido. Use YYYY-MM.");
@@ -271,16 +314,18 @@ export class DatabaseStorage implements IStorage {
     const monthStart = toIsoDate(year, monthNum, 1);
     const monthEnd = toIsoDate(year, monthNum, lastDay);
 
-    const activeCondition = recurrenceId === undefined
-      ? eq(recurrences.status, "active")
-      : and(eq(recurrences.status, "active"), eq(recurrences.id, recurrenceId));
+    const activeConditions = [eq(recurrences.workspaceId, workspaceId), eq(recurrences.status, "active")];
+    if (recurrenceId !== undefined) {
+      activeConditions.push(eq(recurrences.id, recurrenceId));
+    }
 
     const activeRecurrences = await db
       .select()
       .from(recurrences)
-      .where(activeCondition);
+      .where(and(...activeConditions));
 
     const existingConditions = [
+      eq(transactions.workspaceId, workspaceId),
       gte(transactions.date, monthStart),
       lte(transactions.date, monthEnd),
       isNotNull(transactions.recurrenceId),
@@ -396,15 +441,15 @@ export class DatabaseStorage implements IStorage {
   private async executarGeracaoAutomaticaRecorrencia(recurrence: Recurrence): Promise<void> {
     const monthsToGenerate = this.getAutoGenerationMonths(recurrence);
     for (const month of monthsToGenerate) {
-      await this.generateRecurrenceTransactionsForMonth(month, recurrence.id);
+      await this.generateRecurrenceTransactionsForMonth(recurrence.workspaceId, month, recurrence.id);
     }
   }
 
-  async getCategories(): Promise<Category[]> {
-    return db.select().from(categories);
+  async getCategories(workspaceId: number): Promise<Category[]> {
+    return db.select().from(categories).where(eq(categories.workspaceId, workspaceId));
   }
 
-  async createCategory(category: SemWorkspace<InsertCategory>): Promise<Category> {
+  async createCategory(workspaceId: number, category: SemWorkspace<InsertCategory>): Promise<Category> {
     const name = normalizeCategoryName((category as any).name);
     if (!name) throw new HttpError(400, "name é obrigatório");
 
@@ -419,15 +464,16 @@ export class DatabaseStorage implements IStorage {
       ...semWorkspaceId(category),
       name,
       kind,
-      workspaceId: await this.getWorkspacePadraoId(),
+      workspaceId,
     };
 
     const [created] = await db.insert(categories).values(normalized).returning();
     return created;
   }
 
-  async updateCategory(id: number, category: Partial<InsertCategory>): Promise<Category | undefined> {
-    const [existing] = await db.select().from(categories).where(eq(categories.id, id));
+  async updateCategory(workspaceId: number, id: number, category: Partial<InsertCategory>): Promise<Category | undefined> {
+    const doWorkspace = and(eq(categories.id, id), eq(categories.workspaceId, workspaceId));
+    const [existing] = await db.select().from(categories).where(doWorkspace);
     if (!existing) return undefined;
 
     const patch: Partial<InsertCategory> = {};
@@ -452,15 +498,19 @@ export class DatabaseStorage implements IStorage {
       patch.monthlyBudgetCents = budget as any;
     }
 
-    const [updated] = await db.update(categories).set(patch).where(eq(categories.id, id)).returning();
+    const [updated] = await db.update(categories).set(patch).where(doWorkspace).returning();
     return updated;
   }
 
-  async deleteCategory(id: number): Promise<boolean> {
+  async deleteCategory(workspaceId: number, id: number): Promise<boolean> {
+    const doWorkspace = and(eq(categories.id, id), eq(categories.workspaceId, workspaceId));
+    const [existing] = await db.select({ id: categories.id }).from(categories).where(doWorkspace);
+    if (!existing) return false;
+
     const [txn] = await db
       .select({ id: transactions.id })
       .from(transactions)
-      .where(eq(transactions.categoryId, id))
+      .where(and(eq(transactions.workspaceId, workspaceId), eq(transactions.categoryId, id)))
       .limit(1);
     if (txn) {
       throw new HttpError(409, "Categoria em uso por lançamentos. Remova/edite os lançamentos antes de excluir.");
@@ -469,39 +519,44 @@ export class DatabaseStorage implements IStorage {
     const [rec] = await db
       .select({ id: recurrences.id })
       .from(recurrences)
-      .where(eq(recurrences.categoryId, id))
+      .where(and(eq(recurrences.workspaceId, workspaceId), eq(recurrences.categoryId, id)))
       .limit(1);
     if (rec) {
       throw new HttpError(409, "Categoria em uso por recorrências. Remova/edite as recorrências antes de excluir.");
     }
 
-    const result = await db.delete(categories).where(eq(categories.id, id)).returning();
+    const result = await db.delete(categories).where(doWorkspace).returning();
     return result.length > 0;
   }
 
-  async getPaymentMethods(): Promise<PaymentMethod[]> {
-    return db.select().from(paymentMethods);
+  async getPaymentMethods(workspaceId: number): Promise<PaymentMethod[]> {
+    return db.select().from(paymentMethods).where(eq(paymentMethods.workspaceId, workspaceId));
   }
 
-  async createPaymentMethod(method: SemWorkspace<InsertPaymentMethod>): Promise<PaymentMethod> {
-    const workspaceId = await this.getWorkspacePadraoId();
+  async createPaymentMethod(workspaceId: number, method: SemWorkspace<InsertPaymentMethod>): Promise<PaymentMethod> {
     const [created] = await db.insert(paymentMethods).values({ ...semWorkspaceId(method), workspaceId }).returning();
     return created;
   }
 
-  async updatePaymentMethod(id: number, method: Partial<InsertPaymentMethod>): Promise<PaymentMethod | undefined> {
-    const [updated] = await db.update(paymentMethods).set(semWorkspaceId(method)).where(eq(paymentMethods.id, id)).returning();
+  async updatePaymentMethod(workspaceId: number, id: number, method: Partial<InsertPaymentMethod>): Promise<PaymentMethod | undefined> {
+    const [updated] = await db
+      .update(paymentMethods)
+      .set(semWorkspaceId(method))
+      .where(and(eq(paymentMethods.id, id), eq(paymentMethods.workspaceId, workspaceId)))
+      .returning();
     return updated;
   }
 
-  async deletePaymentMethod(id: number): Promise<boolean> {
-    const result = await db.delete(paymentMethods).where(eq(paymentMethods.id, id)).returning();
+  async deletePaymentMethod(workspaceId: number, id: number): Promise<boolean> {
+    const result = await db
+      .delete(paymentMethods)
+      .where(and(eq(paymentMethods.id, id), eq(paymentMethods.workspaceId, workspaceId)))
+      .returning();
     return result.length > 0;
   }
 
-  async getTransactions(filters: { month?: string; categoryId?: number; methodId?: number; type?: string; group?: string }): Promise<Transaction[]> {
-    let query = db.select().from(transactions);
-    const conditions = [];
+  async getTransactions(workspaceId: number, filters: { month?: string; categoryId?: number; methodId?: number; type?: string; group?: string }): Promise<Transaction[]> {
+    const conditions = [eq(transactions.workspaceId, workspaceId)];
 
     if (filters.month) {
       const [year, monthNum] = filters.month.split("-").map(Number);
@@ -524,22 +579,21 @@ export class DatabaseStorage implements IStorage {
       conditions.push(eq(transactions.group, filters.group));
     }
 
-    if (conditions.length > 0) {
-      return db.select().from(transactions).where(and(...conditions));
-    }
-    return db.select().from(transactions);
+    return db.select().from(transactions).where(and(...conditions));
   }
 
-  async createTransaction(transaction: SemWorkspace<InsertTransaction>): Promise<Transaction> {
+  async createTransaction(workspaceId: number, transaction: SemWorkspace<InsertTransaction>): Promise<Transaction> {
     const normalized: InsertTransaction = {
       ...semWorkspaceId(transaction),
-      workspaceId: await this.getWorkspacePadraoId(),
+      workspaceId,
     };
 
     const tipoFinal = normalized.type as any as string;
     if (!transactionTypes.has(tipoFinal)) {
       throw new HttpError(400, "type inválido");
     }
+
+    await this.assertReferenciasDoWorkspace(workspaceId, normalized);
 
     const isPaidFinal = normalized.isPaid ?? false;
     const paidAtFinal = normalized.paidAt ?? null;
@@ -567,8 +621,9 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateTransaction(id: number, transaction: Partial<InsertTransaction>): Promise<Transaction | undefined> {
-    const [existing] = await db.select().from(transactions).where(eq(transactions.id, id));
+  async updateTransaction(workspaceId: number, id: number, transaction: Partial<InsertTransaction>): Promise<Transaction | undefined> {
+    const doWorkspace = and(eq(transactions.id, id), eq(transactions.workspaceId, workspaceId));
+    const [existing] = await db.select().from(transactions).where(doWorkspace);
     if (!existing) return undefined;
 
     const normalizedPatch: Partial<InsertTransaction> = { ...semWorkspaceId(transaction) };
@@ -577,6 +632,8 @@ export class DatabaseStorage implements IStorage {
     if (!transactionTypes.has(tipoFinal)) {
       throw new HttpError(400, "type inválido");
     }
+
+    await this.assertReferenciasDoWorkspace(workspaceId, normalizedPatch);
 
     const isPaidFinal = (normalizedPatch.isPaid ?? existing.isPaid) as boolean;
     const paidAtFinal = (normalizedPatch.paidAt ?? existing.paidAt) as string | null;
@@ -603,39 +660,44 @@ export class DatabaseStorage implements IStorage {
       }
     }
 
-    const [updated] = await db.update(transactions).set(normalizedPatch).where(eq(transactions.id, id)).returning();
+    const [updated] = await db.update(transactions).set(normalizedPatch).where(doWorkspace).returning();
     return updated;
   }
 
-  async deleteTransaction(id: number): Promise<boolean> {
-    const result = await db.delete(transactions).where(eq(transactions.id, id)).returning();
+  async deleteTransaction(workspaceId: number, id: number): Promise<boolean> {
+    const result = await db
+      .delete(transactions)
+      .where(and(eq(transactions.id, id), eq(transactions.workspaceId, workspaceId)))
+      .returning();
     return result.length > 0;
   }
 
-  async getRecurrences(): Promise<Recurrence[]> {
-    const result = await db.select().from(recurrences);
+  async getRecurrences(workspaceId: number): Promise<Recurrence[]> {
+    const result = await db.select().from(recurrences).where(eq(recurrences.workspaceId, workspaceId));
     return result.map((r) => ({
       ...r,
       status: r.status === "canceled" ? "paused" : r.status,
     }));
   }
 
-  async createRecurrence(recurrence: SemWorkspace<InsertRecurrence>): Promise<Recurrence> {
+  async createRecurrence(workspaceId: number, recurrence: SemWorkspace<InsertRecurrence>): Promise<Recurrence> {
     const normalized = {
       ...semWorkspaceId(recurrence),
-      workspaceId: await this.getWorkspacePadraoId(),
+      workspaceId,
       description: normalizeRecurrenceText(recurrence.description) ?? "",
       status: normalizeRecurrenceStatus((recurrence as any).status) ?? (recurrence as any).status,
     };
     assertRecurrenceRules(normalized);
+    await this.assertReferenciasDoWorkspace(workspaceId, normalized);
     const [created] = await db.insert(recurrences).values(normalized).returning();
     await this.executarGeracaoAutomaticaRecorrencia(created);
 
     return created;
   }
 
-  async updateRecurrence(id: number, recurrence: Partial<InsertRecurrence>): Promise<Recurrence | undefined> {
-    const [existing] = await db.select().from(recurrences).where(eq(recurrences.id, id));
+  async updateRecurrence(workspaceId: number, id: number, recurrence: Partial<InsertRecurrence>): Promise<Recurrence | undefined> {
+    const doWorkspace = and(eq(recurrences.id, id), eq(recurrences.workspaceId, workspaceId));
+    const [existing] = await db.select().from(recurrences).where(doWorkspace);
     if (!existing) return undefined;
 
     const normalizedPatch: Partial<InsertRecurrence> = { ...semWorkspaceId(recurrence) };
@@ -651,42 +713,44 @@ export class DatabaseStorage implements IStorage {
 
     const merged = { ...existing, ...normalizedPatch };
     assertRecurrenceRules(merged);
+    await this.assertReferenciasDoWorkspace(workspaceId, normalizedPatch);
 
-    const [updated] = await db.update(recurrences).set(normalizedPatch).where(eq(recurrences.id, id)).returning();
+    const [updated] = await db.update(recurrences).set(normalizedPatch).where(doWorkspace).returning();
     if (updated) {
       await this.executarGeracaoAutomaticaRecorrencia(updated);
     }
     return updated;
   }
 
-  async deleteRecurrence(id: number): Promise<{ deletedUnpaidTransactions: number; detachedPaidTransactions: number } | undefined> {
+  async deleteRecurrence(workspaceId: number, id: number): Promise<{ deletedUnpaidTransactions: number; detachedPaidTransactions: number } | undefined> {
     return db.transaction(async (tx) => {
-      const [existing] = await tx.select({ id: recurrences.id }).from(recurrences).where(eq(recurrences.id, id));
+      const doWorkspace = and(eq(recurrences.id, id), eq(recurrences.workspaceId, workspaceId));
+      const [existing] = await tx.select({ id: recurrences.id }).from(recurrences).where(doWorkspace);
       if (!existing) return undefined;
 
       const detached = await tx
         .update(transactions)
         .set({ recurrenceId: null })
-        .where(and(eq(transactions.recurrenceId, id), eq(transactions.isPaid, true)))
+        .where(and(eq(transactions.workspaceId, workspaceId), eq(transactions.recurrenceId, id), eq(transactions.isPaid, true)))
         .returning({ id: transactions.id });
 
       const deleted = await tx
         .delete(transactions)
-        .where(and(eq(transactions.recurrenceId, id), eq(transactions.isPaid, false)))
+        .where(and(eq(transactions.workspaceId, workspaceId), eq(transactions.recurrenceId, id), eq(transactions.isPaid, false)))
         .returning({ id: transactions.id });
 
-      await tx.delete(recurrences).where(eq(recurrences.id, id));
+      await tx.delete(recurrences).where(doWorkspace);
 
       return { deletedUnpaidTransactions: deleted.length, detachedPaidTransactions: detached.length };
     });
   }
 
-  async generateRecurrenceTransactions(month: string): Promise<Transaction[]> {
-    return this.generateRecurrenceTransactionsForMonth(month);
+  async generateRecurrenceTransactions(workspaceId: number, month: string): Promise<Transaction[]> {
+    return this.generateRecurrenceTransactionsForMonth(workspaceId, month);
   }
 
-  async getMonthSummary(month: string): Promise<{ entriesCents: number; exitsCents: number; paidExitsCents: number; balanceCents: number; realBalanceCents: number }> {
-    const txns = await this.getTransactions({ month });
+  async getMonthSummary(workspaceId: number, month: string): Promise<{ entriesCents: number; exitsCents: number; paidExitsCents: number; balanceCents: number; realBalanceCents: number }> {
+    const txns = await this.getTransactions(workspaceId, { month });
     const entriesCents = txns.filter((t) => t.type === "entry").reduce((acc, t) => acc + t.amountCents, 0);
     const exitsCents = txns.filter((t) => t.type === "exit").reduce((acc, t) => acc + t.amountCents, 0);
     const paidExitsCents = txns
@@ -697,9 +761,9 @@ export class DatabaseStorage implements IStorage {
     return { entriesCents, exitsCents, paidExitsCents, balanceCents, realBalanceCents };
   }
 
-  async getCategorySpend(month: string): Promise<{ categoryId: number; categoryName: string; budgetCents: number | null; spentCents: number; diffCents: number }[]> {
-    const cats = await this.getCategories();
-    const txns = await this.getTransactions({ month, type: "exit" });
+  async getCategorySpend(workspaceId: number, month: string): Promise<{ categoryId: number; categoryName: string; budgetCents: number | null; spentCents: number; diffCents: number }[]> {
+    const cats = await this.getCategories(workspaceId);
+    const txns = await this.getTransactions(workspaceId, { month, type: "exit" });
 
     return cats
       .filter((c) => c.kind === "expense")
@@ -716,8 +780,13 @@ export class DatabaseStorage implements IStorage {
       });
   }
 
-  async getGoals(): Promise<(Goal & { currentCents: number; progressPercent: number })[]> {
-    const allGoals = await db.select().from(goals);
+  private async getGoalDoWorkspace(workspaceId: number, goalId: number): Promise<Goal | undefined> {
+    const [goal] = await db.select().from(goals).where(and(eq(goals.id, goalId), eq(goals.workspaceId, workspaceId)));
+    return goal;
+  }
+
+  async getGoals(workspaceId: number): Promise<(Goal & { currentCents: number; progressPercent: number })[]> {
+    const allGoals = await db.select().from(goals).where(eq(goals.workspaceId, workspaceId));
     const result = [];
     for (const goal of allGoals) {
       const contributions = await db.select().from(goalContributions).where(eq(goalContributions.goalId, goal.id));
@@ -728,80 +797,115 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async createGoal(goal: SemWorkspace<InsertGoal>): Promise<Goal> {
-    const workspaceId = await this.getWorkspacePadraoId();
+  async createGoal(workspaceId: number, goal: SemWorkspace<InsertGoal>): Promise<Goal> {
     const [created] = await db.insert(goals).values({ ...semWorkspaceId(goal), workspaceId }).returning();
     return created;
   }
 
-  async updateGoal(id: number, goal: Partial<InsertGoal>): Promise<Goal | undefined> {
-    const [updated] = await db.update(goals).set(semWorkspaceId(goal)).where(eq(goals.id, id)).returning();
+  async updateGoal(workspaceId: number, id: number, goal: Partial<InsertGoal>): Promise<Goal | undefined> {
+    const [updated] = await db
+      .update(goals)
+      .set(semWorkspaceId(goal))
+      .where(and(eq(goals.id, id), eq(goals.workspaceId, workspaceId)))
+      .returning();
     return updated;
   }
 
-  async deleteGoal(id: number): Promise<boolean> {
+  async deleteGoal(workspaceId: number, id: number): Promise<boolean> {
+    if (!(await this.getGoalDoWorkspace(workspaceId, id))) return false;
     await db.delete(goalContributions).where(eq(goalContributions.goalId, id));
-    const result = await db.delete(goals).where(eq(goals.id, id)).returning();
+    const result = await db.delete(goals).where(and(eq(goals.id, id), eq(goals.workspaceId, workspaceId))).returning();
     return result.length > 0;
   }
 
-  async getGoalContributions(goalId: number): Promise<GoalContribution[]> {
+  // undefined = meta inexistente ou de outro workspace (rota responde 404).
+  async getGoalContributions(workspaceId: number, goalId: number): Promise<GoalContribution[] | undefined> {
+    if (!(await this.getGoalDoWorkspace(workspaceId, goalId))) return undefined;
     return db.select().from(goalContributions).where(eq(goalContributions.goalId, goalId));
   }
 
-  async createGoalContribution(contribution: InsertGoalContribution): Promise<GoalContribution> {
-    const [created] = await db.insert(goalContributions).values(contribution).returning();
+  async createGoalContribution(workspaceId: number, goalId: number, contribution: Omit<InsertGoalContribution, "goalId">): Promise<GoalContribution | undefined> {
+    if (!(await this.getGoalDoWorkspace(workspaceId, goalId))) return undefined;
+    const [created] = await db.insert(goalContributions).values({ ...contribution, goalId }).returning();
     return created;
   }
 
-  async deleteGoalContribution(id: number): Promise<boolean> {
-    const result = await db.delete(goalContributions).where(eq(goalContributions.id, id)).returning();
+  async deleteGoalContribution(workspaceId: number, id: number): Promise<boolean> {
+    const metasDoWorkspace = db.select({ id: goals.id }).from(goals).where(eq(goals.workspaceId, workspaceId));
+    const result = await db
+      .delete(goalContributions)
+      .where(and(eq(goalContributions.id, id), inArray(goalContributions.goalId, metasDoWorkspace)))
+      .returning();
     return result.length > 0;
   }
 
-  async getReserve(): Promise<(Reserve & { currentCents: number }) | undefined> {
-    const [reserve] = await db.select().from(reserves).limit(1);
+  async getReserve(workspaceId: number): Promise<(Reserve & { currentCents: number }) | undefined> {
+    const [reserve] = await db.select().from(reserves).where(eq(reserves.workspaceId, workspaceId)).orderBy(reserves.id).limit(1);
     if (!reserve) return undefined;
     const contributions = await db.select().from(reserveContributions).where(eq(reserveContributions.reserveId, reserve.id));
     const currentCents = contributions.reduce((acc, c) => acc + c.amountCents, 0);
     return { ...reserve, currentCents };
   }
 
-  async createReserve(reserve: SemWorkspace<InsertReserve>): Promise<Reserve> {
-    const workspaceId = await this.getWorkspacePadraoId();
+  async createReserve(workspaceId: number, reserve: SemWorkspace<InsertReserve>): Promise<Reserve> {
     const [created] = await db.insert(reserves).values({ ...semWorkspaceId(reserve), workspaceId }).returning();
     return created;
   }
 
-  async updateReserve(id: number, reserve: Partial<InsertReserve>): Promise<Reserve | undefined> {
-    const [updated] = await db.update(reserves).set(semWorkspaceId(reserve)).where(eq(reserves.id, id)).returning();
+  async updateReserve(workspaceId: number, id: number, reserve: Partial<InsertReserve>): Promise<Reserve | undefined> {
+    const [updated] = await db
+      .update(reserves)
+      .set(semWorkspaceId(reserve))
+      .where(and(eq(reserves.id, id), eq(reserves.workspaceId, workspaceId)))
+      .returning();
     return updated;
   }
 
-  async deleteReserve(id: number): Promise<boolean> {
+  async deleteReserve(workspaceId: number, id: number): Promise<boolean> {
+    const doWorkspace = and(eq(reserves.id, id), eq(reserves.workspaceId, workspaceId));
+    const [existing] = await db.select({ id: reserves.id }).from(reserves).where(doWorkspace);
+    if (!existing) return false;
     await db.delete(reserveContributions).where(eq(reserveContributions.reserveId, id));
-    const result = await db.delete(reserves).where(eq(reserves.id, id)).returning();
+    const result = await db.delete(reserves).where(doWorkspace).returning();
     return result.length > 0;
   }
 
-  async getReserveContributions(): Promise<ReserveContribution[]> {
-    const reserve = await this.getReserve();
+  async getReserveContributions(workspaceId: number): Promise<ReserveContribution[]> {
+    const reserve = await this.getReserve(workspaceId);
     if (!reserve) return [];
     return db.select().from(reserveContributions).where(eq(reserveContributions.reserveId, reserve.id));
   }
 
-  async createReserveContribution(contribution: InsertReserveContribution): Promise<ReserveContribution> {
-    const [created] = await db.insert(reserveContributions).values(contribution).returning();
+  // undefined = reserva inexistente ou de outro workspace.
+  async createReserveContribution(workspaceId: number, reserveId: number, contribution: Omit<InsertReserveContribution, "reserveId">): Promise<ReserveContribution | undefined> {
+    const [reserve] = await db
+      .select({ id: reserves.id })
+      .from(reserves)
+      .where(and(eq(reserves.id, reserveId), eq(reserves.workspaceId, workspaceId)));
+    if (!reserve) return undefined;
+    const [created] = await db.insert(reserveContributions).values({ ...contribution, reserveId }).returning();
     return created;
   }
 
-  async deleteReserveContribution(id: number): Promise<boolean> {
-    const result = await db.delete(reserveContributions).where(eq(reserveContributions.id, id)).returning();
+  async deleteReserveContribution(workspaceId: number, id: number): Promise<boolean> {
+    const reservasDoWorkspace = db.select({ id: reserves.id }).from(reserves).where(eq(reserves.workspaceId, workspaceId));
+    const result = await db
+      .delete(reserveContributions)
+      .where(and(eq(reserveContributions.id, id), inArray(reserveContributions.reserveId, reservasDoWorkspace)))
+      .returning();
     return result.length > 0;
   }
 
-  async getInvestments(): Promise<(Investment & { currentCents: number })[]> {
-    const allInvestments = await db.select().from(investments);
+  private async getInvestmentDoWorkspace(workspaceId: number, investmentId: number): Promise<Investment | undefined> {
+    const [investment] = await db
+      .select()
+      .from(investments)
+      .where(and(eq(investments.id, investmentId), eq(investments.workspaceId, workspaceId)));
+    return investment;
+  }
+
+  async getInvestments(workspaceId: number): Promise<(Investment & { currentCents: number })[]> {
+    const allInvestments = await db.select().from(investments).where(eq(investments.workspaceId, workspaceId));
     const result = [];
     for (const inv of allInvestments) {
       const contributions = await db.select().from(investmentContributions).where(eq(investmentContributions.investmentId, inv.id));
@@ -811,42 +915,56 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async createInvestment(investment: SemWorkspace<InsertInvestment>): Promise<Investment> {
-    const workspaceId = await this.getWorkspacePadraoId();
+  async createInvestment(workspaceId: number, investment: SemWorkspace<InsertInvestment>): Promise<Investment> {
     const [created] = await db.insert(investments).values({ ...semWorkspaceId(investment), workspaceId }).returning();
     return created;
   }
 
-  async updateInvestment(id: number, investment: Partial<InsertInvestment>): Promise<Investment | undefined> {
-    const [updated] = await db.update(investments).set(semWorkspaceId(investment)).where(eq(investments.id, id)).returning();
+  async updateInvestment(workspaceId: number, id: number, investment: Partial<InsertInvestment>): Promise<Investment | undefined> {
+    const [updated] = await db
+      .update(investments)
+      .set(semWorkspaceId(investment))
+      .where(and(eq(investments.id, id), eq(investments.workspaceId, workspaceId)))
+      .returning();
     return updated;
   }
 
-  async deleteInvestment(id: number): Promise<boolean> {
+  async deleteInvestment(workspaceId: number, id: number): Promise<boolean> {
+    if (!(await this.getInvestmentDoWorkspace(workspaceId, id))) return false;
     await db.delete(investmentContributions).where(eq(investmentContributions.investmentId, id));
-    const result = await db.delete(investments).where(eq(investments.id, id)).returning();
+    const result = await db
+      .delete(investments)
+      .where(and(eq(investments.id, id), eq(investments.workspaceId, workspaceId)))
+      .returning();
     return result.length > 0;
   }
 
-  async getInvestmentContributions(investmentId: number): Promise<InvestmentContribution[]> {
+  // undefined = investimento inexistente ou de outro workspace (rota responde 404).
+  async getInvestmentContributions(workspaceId: number, investmentId: number): Promise<InvestmentContribution[] | undefined> {
+    if (!(await this.getInvestmentDoWorkspace(workspaceId, investmentId))) return undefined;
     return db.select().from(investmentContributions).where(eq(investmentContributions.investmentId, investmentId));
   }
 
-  async createInvestmentContribution(contribution: InsertInvestmentContribution): Promise<InvestmentContribution> {
-    const [created] = await db.insert(investmentContributions).values(contribution).returning();
+  async createInvestmentContribution(workspaceId: number, investmentId: number, contribution: Omit<InsertInvestmentContribution, "investmentId">): Promise<InvestmentContribution | undefined> {
+    if (!(await this.getInvestmentDoWorkspace(workspaceId, investmentId))) return undefined;
+    const [created] = await db.insert(investmentContributions).values({ ...contribution, investmentId }).returning();
     return created;
   }
 
-  async deleteInvestmentContribution(id: number): Promise<boolean> {
-    const result = await db.delete(investmentContributions).where(eq(investmentContributions.id, id)).returning();
+  async deleteInvestmentContribution(workspaceId: number, id: number): Promise<boolean> {
+    const investimentosDoWorkspace = db.select({ id: investments.id }).from(investments).where(eq(investments.workspaceId, workspaceId));
+    const result = await db
+      .delete(investmentContributions)
+      .where(and(eq(investmentContributions.id, id), inArray(investmentContributions.investmentId, investimentosDoWorkspace)))
+      .returning();
     return result.length > 0;
   }
 
-  async getAnnualSummary(year: string): Promise<{ month: string; entriesCents: number; exitsCents: number; balanceCents: number }[]> {
+  async getAnnualSummary(workspaceId: number, year: string): Promise<{ month: string; entriesCents: number; exitsCents: number; balanceCents: number }[]> {
     const result = [];
     for (let m = 1; m <= 12; m++) {
       const month = `${year}-${m.toString().padStart(2, "0")}`;
-      const { entriesCents, exitsCents, balanceCents } = await this.getMonthSummary(month);
+      const { entriesCents, exitsCents, balanceCents } = await this.getMonthSummary(workspaceId, month);
       result.push({ month, entriesCents, exitsCents, balanceCents });
     }
     return result;

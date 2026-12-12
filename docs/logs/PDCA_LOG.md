@@ -354,3 +354,17 @@
   - DEV-436/DEV-443: atualizar `lastLoginAt` no login e barrar usuario `blocked`.
   - DEV-443: grupos iniciais e `workspaceId`/`groupId` nos convites pendentes (script proprio).
   - DEV-439: ensaio sobre copia real do banco de producao.
+
+## 2026-12-12 - DEV-437 - Escopo por workspace em todas as consultas e rotas
+- **Plan:** Fase 1 da v2.0.0, maior risco da release. Resolver o workspace do usuario uma vez por requisicao e filtrar toda leitura, criacao, edicao e exclusao financeira por `workspace_id`; 404 para registro de outro workspace; decidir sobre RLS. Comportamento do casal inalterado. Em paralelo: DEV-436 (PR 10, `requireAuth` com Bearer, preenche `req.userId`) e DEV-438 (testes de isolamento).
+- **Do:**
+  - `server/workspace.ts` (novo): middleware `resolverWorkspace` (usa `req.userId` da DEV-436 quando existir, senao o cookie de sessao; usuario sem vinculo = 403), `workspaceDaRequisicao(req)` e `paraResposta` (tira `workspaceId` das respostas).
+  - `server/storage.ts`: `workspaceId` como primeiro argumento de toda funcao financeira (CRUD, resumos mensal e anual, gasto por categoria, geracao de recorrencias, metas, reserva, investimentos e aportes); update e delete filtram por `id` + `workspace_id`; aportes conferem o pai; categoria, metodo e recorrencia de outro workspace em lancamento ou recorrencia = 400. A ponte `getWorkspacePadraoId` ficou so para `createUser` (convite com workspace de destino e da DEV-443).
+  - `server/routes.ts`: `router.use(resolverWorkspace)` antes das rotas financeiras; toda chamada a storage leva o workspace; respostas financeiras sem `workspaceId`; GET/POST de aportes de meta ou investimento de outro workspace = 404.
+  - Canonicos: `API_CONTRACT.md` (404 de aportes, 403 sem workspace), `MODELO_DADOS.md` (decisao sobre RLS), `RULES.md` (ponto unico de resolucao).
+- **Check:** tsc (client e server), `npm run build`, smoke de isolamento com 3 usuarios em 2 workspaces sobre Postgres local descartavel (59 checagens). Detalhes em `docs/logs/TEST_LOG.md`.
+- **Act / pendencias:**
+  - RLS: decidido nao usar na v2.0.0 (motivo em `MODELO_DADOS.md`). Reavaliar se o banco ganhar acesso fora do backend.
+  - DEV-438: transformar o smoke em testes automatizados (vitest + supertest) por rota.
+  - DEV-443: permissoes por rota usam o mesmo ponto (`server/workspace.ts`) e o convite passa a definir o workspace (tirar a ponte de `createUser`).
+  - `/api/admin/users` ainda lista usuarios de todos os workspaces: escopo de Acessos fica na DEV-443.

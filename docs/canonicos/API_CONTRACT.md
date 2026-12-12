@@ -216,6 +216,8 @@ Erros:
   - `workspaceId` nunca e aceito no corpo nem na query; se vier, e ignorado.
   - Registro de outro workspace responde `404` (nao revela existencia).
   - Referencia a categoria/metodo/recorrencia de outro workspace responde `400`.
+  - Aportes: `GET`/`POST` em `/goals/{id}/contributions` e `/investments/{id}/contributions` com meta ou investimento inexistente ou de outro workspace respondem `404`; excluir aporte de outro workspace responde `404`.
+  - Usuario autenticado sem vinculo a workspace recebe `403` com `{ error: "Usuário sem workspace." }` nas rotas financeiras.
 - Permissoes:
   - Leitura (`GET`) exige `<recurso>.read`; criacao, edicao e exclusao exigem `<recurso>.write`.
   - Resumos (`/months/*`, `/years/*`) exigem `transactions.read`; `POST /recurrences/generate` exige `recurrences.write`.
