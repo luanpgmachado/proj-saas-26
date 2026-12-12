@@ -1,5 +1,11 @@
 # Registro PDCA
 
+## 2026-12-12 — Fechamento do ciclo P-DEV-9
+- **Plan:** Encerrar o projeto: validar produção, concluir as issues e guardar o relatório da auditoria no repositório.
+- **Do:** Deploy do PR #3 no Coolify pelo Luan; PR #4 corrige o título da aba no login. As 22 issues foram movidas para Concluído. Relatório reconstruído em `docs/auditoria/AUDITORIA_FRONTEND_2026-12-11.md` a partir das notas das issues (o original não foi recuperado).
+- **Check:** Produção com os cabeçalhos novos, `robots.txt`, `favicon.svg`, login sem erro de CSP e fonte local (curl e Playwright).
+- **Act:** Decidir o gráfico do Panorama Anual; validar `db:seed` em banco descartável; novo Redeploy para o título do PR #4 valer em produção.
+
 ## 2026-12-12 — Execução das 22 issues do P-DEV-9 (DEV-411..432)
 - **Plan:** Resolver todas as issues do projeto P-DEV-9. Doc canônico primeiro (`CONTEXT.md`, `UX_BLUEPRINT.md`), depois código.
 - **Do:**
