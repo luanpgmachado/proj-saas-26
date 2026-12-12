@@ -114,7 +114,12 @@
 ## Tela de Panorama Anual
 - Tabela anual como elemento principal (12 linhas).
 - Valores alinhados a direita.
-- Grafico simples abaixo da tabela — reforco visual, sem interacao (hoje a tabela e o unico elemento; grafico fica como evolucao futura).
+- Grafico simples abaixo da tabela ("Evolucao do ano") — reforco visual, sem interacao e sem animacao:
+  - Barras de Entradas (solidas, `--success`) e Saidas (hachuradas com contorno, `--destructive`) por mes; Saldo como linha (`--foreground`) com ponto por mes (positivo `--success`, negativo `--destructive`, zero vazado neutro). Linha do zero marcada no eixo.
+  - Cor nunca e o unico sinal: hachura, forma (barra × linha) e legenda em texto.
+  - `role="img"` com `aria-label` resumindo o ano (melhor e pior mes, meses com saldo negativo); os valores exatos ficam na tabela.
+  - Mobile (< 480px): SVG na largura do card, rotulos do eixo Y sem `R$`; sem overflow horizontal.
+  - Ano sem lancamentos: texto "Sem lancamentos em AAAA" no lugar do grafico.
 
 ## Tela de Metas Financeiras
 - Lista vertical de metas.

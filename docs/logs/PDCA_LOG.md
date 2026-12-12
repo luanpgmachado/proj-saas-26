@@ -1,5 +1,11 @@
 # Registro PDCA
 
+## 2026-12-12 — Gráfico de evolução do ano no Panorama Anual (DEV-433)
+- **Plan:** Gráfico simples abaixo da tabela do Panorama Anual com entradas, saídas e saldo por mês, usando `getAnnualSummary` (sem mudança de API). Blueprint atualizado antes do código.
+- **Do:** `client/src/components/GraficoAnual.tsx` (SVG próprio, sem biblioteca nova; cores só por token; saídas hachuradas; saldo em linha; `role="img"` + `aria-label` com melhor/pior mês; estado vazio; sem animação e sem interação) e uso em `AnnualView.tsx`. `UX_BLUEPRINT.md`: seção do Panorama Anual descreve o gráfico.
+- **Check:** `tsc` e `npm run build` sem erros. Contraste contra fundo branco: entradas 6,0:1, saídas 5,8:1, saldo 17,9:1, rótulos 6,6:1. SVG renderizado em 952px (área do card em 1280px) e 318px (área do card em 390px) sem elementos fora da área; ano zerado mostra o texto de estado vazio. Screenshots de página não foram feitos: o ambiente de nuvem não tem navegador para o Playwright.
+- **Act:** Tirar os screenshots antes/depois em 1280px e 390px localmente antes do merge.
+
 ## 2026-12-12 — Próxima rodada: Panorama Anual e validação do `db:seed`
 - **Plan:** Fechar os pontos abertos do ciclo P-DEV-9. Decisões do Luan: manter Recorrências enxuta; abrir o gráfico do Panorama Anual como issue; validar `db:seed` em banco descartável (nunca em produção).
 - **Do:** Issue `DEV-433` criada no P-DEV-9 (Backlog) para o gráfico de evolução do ano, sem mudança de API. `db:seed` rodado em Postgres 16 local e descartável (`seedtest`, `db:push` antes), sem tocar em produção.
