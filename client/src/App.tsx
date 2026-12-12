@@ -38,7 +38,10 @@ export default function App() {
   const [location] = useLocation();
 
   useEffect(() => {
-    const tela = TITULOS[location] ?? (usuario ? "Dashboard" : "Entrar");
+    const rotasPublicas = ["/criar-conta", "/esqueci-senha", "/redefinir-senha"];
+    const tela = !usuario
+      ? (rotasPublicas.includes(location) ? TITULOS[location] : "Entrar")
+      : (TITULOS[location] ?? "Dashboard");
     document.title = `${tela} · Finança Familiar`;
   }, [location, usuario]);
 
