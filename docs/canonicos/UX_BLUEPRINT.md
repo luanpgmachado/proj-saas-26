@@ -62,9 +62,25 @@
 - **Configurações**
   - Categorias (`/categories`)
   - Métodos de Pagamento (`/payment-methods`)
-  - Usuários (`/admin/users`) — somente administrador
+- **Acessos** (v2.0.0) — grupo visivel so para quem tem `access.manage`; substitui o antigo item Usuários
+  - Usuários (`/acessos/usuarios`)
+  - Grupos e permissões (`/acessos/grupos`)
+  - Auditoria (`/acessos/auditoria`)
+  - `/admin/users` redireciona para `/acessos/usuarios`.
+- **Rodape da sidebar**
+  - Minha conta (`/conta`) — todo usuario
+  - Sair
 
-## Tela Principal - Visão do Mês
+## Comportamento por permissao (v2.0.0)
+- Frontend usa `permissions` de `/api/auth/me` (ou do login) para decidir o que mostrar; backend continua sendo a barreira real.
+- Item de menu aparece so com a permissao `.read` do recurso da tela; Dashboard e Panorama Anual exigem `transactions.read`.
+- Sem `.write` do recurso: botoes de criar ("+ Novo ..."), editar, excluir, pausar, marcar pago e "Gerar Mês" nao aparecem; dados seguem visiveis.
+- Rota aberta sem permissao (link direto): estado vazio com texto "Você não tem acesso a esta tela." e link para o Dashboard; sem redirecionamento silencioso.
+- `403` em acao: mensagem inline "Você não tem permissão para esta ação." (`role="alert"`), sem modal.
+- `403` de usuario bloqueado ou `401` sem sessao/token valido: volta ao login com a mensagem da API.
+- Nome do workspace aparece na sidebar, abaixo do nome do produto, como texto discreto.
+
+
 - Topo com titulo/subtitulo a esquerda e acao principal a direita (Layout 3.0).
 - Competencia mensal controlada pelo seletor global da sidebar.
 - Quatro cards horizontais: Entradas, Saidas, Ja Pago, Falta Pagar.
@@ -156,3 +172,41 @@
   - type=exit => group != entry.
   - group=installment => endDate e installmentTotal obrigatorios.
   - dayOfMonth entre 1 e 31.
+
+## Login e convite (v2.0.0)
+- Login: sem link de cadastro. Texto discreto: "Acesso somente por convite."
+- Usuario bloqueado: mensagem "Acesso bloqueado. Fale com o administrador." (`role="alert"`).
+- Tela de convite (`/criar-conta`, rota existente aberta pelo link do e-mail): mostra e-mail e nome do workspace de destino; campos nome e senha.
+
+## Secao Acessos (somente `access.manage`, v2.0.0)
+- Topo padrao (`CabecalhoConteudo`) com titulo "Acessos" e abas/links: Usuários, Grupos e permissões, Auditoria.
+- Usa os componentes base (`Botao`, `Campo`, `Select`, `Tabela`, `Selo`, `Modal`); funciona em 390px (tabela vira lista).
+- Usuários:
+  - Acao principal: "+ Convidar usuário" abre modal (explicitado) com e-mail e grupo. Admin da plataforma ve tambem a opcao "Novo workspace" com campo nome do workspace.
+  - Tabela: nome, e-mail, grupo(s), status (selo textual Ativo/Bloqueado), ultimo acesso (`dd/mm/aaaa`), acoes.
+  - Convites pendentes listados abaixo da tabela (e-mail, grupo, expira em).
+  - Acoes por linha (com `aria-label`, visiveis em toque): editar (modal com nome, e-mail, grupos, posse do workspace), bloquear/desbloquear, enviar redefinicao de senha, excluir.
+  - Bloquear e excluir pedem confirmacao em modal com o efeito escrito ("O usuário perde o acesso na hora, em todos os dispositivos.").
+  - Acoes proibidas pelas protecoes (proprio usuario, ultimo administrador) aparecem desabilitadas com o motivo em texto.
+  - Admin nunca digita nem ve senha.
+- Grupos e permissões:
+  - Lista de grupos com nome, quantidade de membros e selo "Padrão" nos grupos iniciais.
+  - "+ Novo grupo" e editar abrem formulario inline no topo da lista (sem modal): nome + permissoes em checkboxes agrupadas por recurso (Ler / Editar), mais "Gerenciar acessos".
+  - Marcar "Editar" marca "Ler" do mesmo recurso.
+  - Grupos padrao: nome fixo; Administrador nao permite desmarcar permissoes.
+  - Excluir so aparece para grupo sem membros e nao padrao.
+- Auditoria:
+  - Tabela somente leitura, mais recentes primeiro: data e hora (`dd/mm/aaaa hh:mm`), quem, acao (texto em PT-BR), alvo.
+  - Botao "Carregar mais" no fim (sem rolagem infinita).
+
+## Minha conta (`/conta`, todo usuario, v2.0.0)
+- Mostra nome, e-mail, workspace e grupo(s) (somente leitura).
+- Botao "Sair".
+- "Excluir minha conta" em bloco separado no fim: abre modal (explicitado) que explica o efeito ("Seus acessos são removidos. Os dados do workspace continuam para os demais membros."), pede a senha e confirma.
+- Se a API recusar por ser o ultimo dono/administrador, mostrar o motivo e orientar a transferir antes.
+
+## PWA no iPhone (v2.0.0)
+- Instalavel pela tela inicial: manifest com nome "Finança Familiar", icones, `display: standalone`, cor de tema = `--brand`.
+- Respeita area segura (notch e barra inferior) com `env(safe-area-inset-*)`.
+- Login persistente: o app renova o acesso sem pedir login de novo enquanto o refresh token for valido; ao expirar, volta ao login.
+- Sem tela de "instale o app" insistente; no maximo uma dica discreta no login em Safari iOS fora do modo standalone.

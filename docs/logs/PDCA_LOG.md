@@ -6,6 +6,17 @@
 - **Check:** `tsc` e `npm run build` sem erros. Contraste contra fundo branco: entradas 6,0:1, saídas 5,8:1, saldo 17,9:1, rótulos 6,6:1. SVG renderizado em 952px (área do card em 1280px) e 318px (área do card em 390px) sem elementos fora da área; ano zerado mostra o texto de estado vazio. Screenshots de página não foram feitos: o ambiente de nuvem não tem navegador para o Playwright.
 - **Act:** Tirar os screenshots antes/depois em 1280px e 390px localmente antes do merge.
 
+## 2026-12-12 — Canônicos da v2.0.0: multiusuário, auth por token, permissões e seção Acessos (DEV-434)
+- **Plan:** Fase 0 da release v2.0.0 (projeto `P-DEV-9`, milestone "v2.0.0 — multiusuário e PWA"). Doc canônico antes do código; destrava `DEV-435`, `DEV-436` e `DEV-441`. Decisões do Luan em 12/12: dados atuais compartilhados num workspace "Família"; só grupos de acesso e permissões (regras financeiras fora); cadastro só pela seção Acessos, gerida por admin; PWA agora, app Expo adiado; migração em produção autorizada com backup e ensaio, executada pelo Luan.
+- **Do:** Só documentação, nenhum código.
+  - `CONTEXT.md`: produto multiusuário por workspace, cadastro fechado, PWA como forma de uso no iPhone, app nativo adiado.
+  - `MODELO_DADOS.md`: `workspaces`, `workspace_members`, `workspaceId` nas tabelas financeiras, `users.status`/`lastLoginAt`, `access_groups` e permissões, `refresh_tokens`, `audit_log`; catálogo de permissões, grupos iniciais (Administrador, Membro, Leitor), regras de isolamento, rotação de refresh e ordem da migração.
+  - `API_CONTRACT.md`: escopo por workspace e permissões em todas as rotas; sessão web documentada; `/api/auth/mobile/login|refresh|logout`; `DELETE /api/auth/me`; rotas de Acessos em `/api/admin/*` (usuários, convites, bloqueio, reset, grupos, auditoria).
+  - `UX_BLUEPRINT.md`: comportamento por permissão, seção Acessos (Usuários, Grupos e permissões, Auditoria), Minha conta, login por convite e PWA.
+  - `RUNBOOK.md` e `RULES.md`: exceção única e documentada para a migração v2.0.0 (backup, ensaio em cópia, SQL versionado, execução pelo Luan) e regras de multiusuário.
+- **Check:** Revisão cruzada dos seis canônicos (nomes de tabelas, permissões, códigos de erro e rotas batem entre si). Rotas e tabelas existentes conferidas em `server/routes.ts`, `server/auth.ts` e `shared/schema.ts`. Nada executado em banco.
+- **Act:** Pontos para o Luan confirmar no PR: exceção do RUNBOOK cobrindo também grupos e `audit_log` (Fase 3); papel `owner` em `workspace_members` só para posse (permissões vêm dos grupos); criação de workspace novo só pelo admin da plataforma, ao convidar; usuário atual sem `isAdmin` entra no grupo Membro. Depois do merge, liberar `DEV-435`, `DEV-436` e `DEV-441`.
+
 ## 2026-12-12 — Próxima rodada: Panorama Anual e validação do `db:seed`
 - **Plan:** Fechar os pontos abertos do ciclo P-DEV-9. Decisões do Luan: manter Recorrências enxuta; abrir o gráfico do Panorama Anual como issue; validar `db:seed` em banco descartável (nunca em produção).
 - **Do:** Issue `DEV-433` criada no P-DEV-9 (Backlog) para o gráfico de evolução do ano, sem mudança de API. `db:seed` rodado em Postgres 16 local e descartável (`seedtest`, `db:push` antes), sem tocar em produção.
