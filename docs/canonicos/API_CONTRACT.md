@@ -6,6 +6,7 @@
 - Datas em ISO 8601 (`YYYY-MM-DD`).
 - Mes em formato `YYYY-MM`.
 - Valores monetarios em centavos (inteiro), sufixo `Cents`.
+- Todas as rotas exceto `/api/auth/*` publicas exigem autenticacao (cookie de sessao ou token Bearer) e sao escopadas ao workspace do usuario. Ver "Autenticacao, escopo e permissoes".
 
 ## Entidades
 
@@ -201,3 +202,168 @@ Erros:
 - GET `/api/investments` -> InvestmentAccount[]
 - GET `/api/investments/{id}/contributions` -> InvestmentContribution[]
 - POST `/api/investments/{id}/contributions` -> InvestmentContribution
+## Autenticacao, escopo e permissoes (v2.0.0)
+
+### Regras gerais
+- Duas formas de autenticar, aceitas em todas as rotas protegidas:
+  - Cookie de sessao (web), como hoje.
+  - `Authorization: Bearer <accessToken>` (PWA e futuro app).
+- Backend resolve, uma vez por requisicao: `userId`, `workspaceId` (pelo vinculo) e permissoes (pelos grupos). Rotas nao leem `req.session.userId` direto.
+- Usuario com `status = blocked` recebe `403` em qualquer rota protegida e no login.
+- Escopo por workspace:
+  - Toda rota financeira (categorias, metodos, lancamentos, recorrencias, resumos mensal e anual, metas, reserva, investimentos) le e grava so no workspace do usuario.
+  - `workspaceId` nunca e aceito no corpo nem na query; se vier, e ignorado.
+  - Registro de outro workspace responde `404` (nao revela existencia).
+  - Referencia a categoria/metodo/recorrencia de outro workspace responde `400`.
+- Permissoes:
+  - Leitura (`GET`) exige `<recurso>.read`; criacao, edicao e exclusao exigem `<recurso>.write`.
+  - Resumos (`/months/*`, `/years/*`) exigem `transactions.read`; `POST /recurrences/generate` exige `recurrences.write`.
+  - Sem a permissao: `403` com `{ error: "Você não tem permissão para esta ação." }`.
+  - Catalogo e grupos iniciais em `MODELO_DADOS.md`.
+- Entidades financeiras nao expoem `workspaceId` nas respostas (contrato das entidades acima inalterado).
+
+### Entidades de acesso
+
+#### AuthUser (resposta de login e `/auth/me`)
+- id
+- email
+- name
+- isAdmin (admin da plataforma)
+- status: `active` | `blocked`
+- workspace: `{ id, name }`
+- permissions: string[] (permissoes efetivas no workspace)
+
+#### TokenPair
+- accessToken (curto, ~15 min, assinado pelo servidor, nao guardado no banco)
+- accessTokenExpiresAt (ISO 8601 com hora)
+- refreshToken (longo, 30 dias, rotativo; o cliente guarda e nunca exibe)
+- refreshTokenExpiresAt
+- user: AuthUser
+
+#### AdminUser
+- id
+- email
+- name
+- isAdmin
+- status: `active` | `blocked`
+- lastLoginAt (nullable)
+- role: `owner` | `member`
+- groupIds: number[]
+- createdAt
+
+#### PendingInvite
+- email
+- groupId
+- expiresAt
+- createdAt
+
+#### AccessGroup
+- id
+- name
+- isSystem (grupos iniciais: Administrador, Membro, Leitor; nao podem ser excluidos)
+- permissions: string[]
+- memberCount
+
+#### AuditEntry
+- id
+- createdAt
+- actor: `{ id, name }` (nullable se o ator foi excluido)
+- action
+- targetType: `user` | `group` | `invite` | `workspace`
+- targetId (nullable)
+- metadata (objeto, sem senhas nem tokens)
+
+### Sessao web (existente, documentado)
+- POST `/api/auth/login` body `{ email, senha }` -> AuthUser (cria sessao)
+- POST `/api/auth/logout` -> `{ success: true }`
+- GET `/api/auth/me` -> AuthUser
+- GET `/api/auth/invites/{token}` -> `{ email, workspaceName }`
+- POST `/api/auth/invites/{token}/redeem` body `{ name, senha }` -> AuthUser (cria conta, vinculo ao workspace do convite e grupo do convite; cria sessao)
+- POST `/api/auth/forgot-password` body `{ email }` -> `{ message }` (sempre a mesma resposta)
+- GET `/api/auth/reset-password/{token}` -> `{ valid: true }`
+- POST `/api/auth/reset-password/{token}` body `{ senha }` -> `{ success: true }` (revoga sessoes e refresh tokens do usuario)
+
+Regras:
+- Rate limit de login: 5 falhas por 15 min por IP (sucessos nao contam). Vale tambem para o login por token.
+- Login e redeem atualizam `lastLoginAt`.
+- Nao existe rota de cadastro aberto: conta so nasce por convite (`redeem`).
+
+Erros:
+- `400` payload invalido ou convite/link invalido ou expirado.
+- `401` email ou senha invalidos; nao autenticado.
+- `403` usuario bloqueado: `{ error: "Acesso bloqueado. Fale com o administrador." }`.
+- `429` rate limit.
+
+### Auth por token (PWA e app)
+- POST `/api/auth/mobile/login` body `{ email, senha, deviceName? }` -> TokenPair
+- POST `/api/auth/mobile/refresh` body `{ refreshToken }` -> TokenPair
+- POST `/api/auth/mobile/logout` body `{ refreshToken }` -> `{ success: true }`
+
+Regras:
+- Refresh e rotativo: cada chamada devolve par novo e revoga o refresh usado.
+- Reuso de refresh ja revogado revoga toda a familia daquele dispositivo e responde `401`.
+- Logout revoga so o refresh daquele dispositivo.
+- Cookie de sessao do web continua funcionando sem mudanca.
+- Onde o PWA guarda os tokens e decidido na `DEV-444` (nunca em log, URL ou mensagem de erro).
+
+Erros:
+- `400` payload invalido.
+- `401` credenciais invalidas, refresh invalido, expirado ou reutilizado; access token expirado (cliente chama `/refresh`).
+- `403` usuario bloqueado.
+- `429` rate limit (login).
+
+### Conta (usuario autenticado)
+- DELETE `/api/auth/me` body `{ senha }` -> `{ success: true }`
+
+Regras:
+- Confirma com a senha atual.
+- Exclui o usuario, revoga sessoes e refresh tokens e registra `account.deleted` no `audit_log`.
+- Dados financeiros ficam no workspace.
+
+Erros:
+- `400` senha ausente.
+- `401` senha incorreta.
+- `409` quando ha outros membros no workspace e o usuario e o ultimo `owner` ou o ultimo membro do grupo Administrador (transferir antes).
+
+### Acessos (somente `access.manage`)
+Todas as rotas abaixo exigem `access.manage` e atuam so no workspace de quem chama. `isAdmin` (admin da plataforma) e o unico que pode convidar para um workspace novo; gerir outro workspace fica fora da v2.0.0.
+Caminhos `/api/admin/users` existentes sao mantidos e estendidos.
+
+Usuarios:
+- GET `/api/admin/users` -> AdminUser[]
+- GET `/api/admin/invites` -> PendingInvite[]
+- POST `/api/admin/users/invite` body `{ email, groupId, newWorkspaceName? }` -> `{ success: true }`
+  - Sem `newWorkspaceName`: convida para o workspace do admin, no grupo `groupId`.
+  - Com `newWorkspaceName` (so `isAdmin`): o convidado vira `owner` de um workspace novo, no grupo Administrador; `groupId` e ignorado.
+- PATCH `/api/admin/users/{id}` body `{ name?, email?, groupIds?, role?, isAdmin? }` -> AdminUser
+  - `role`: `owner` | `member` (posse do workspace; permite transferir a posse).
+  - `isAdmin` so pode ser alterado por `isAdmin`.
+- POST `/api/admin/users/{id}/block` -> AdminUser (status `blocked`, revoga sessoes e refresh tokens)
+- POST `/api/admin/users/{id}/unblock` -> AdminUser
+- POST `/api/admin/users/{id}/reset-password` -> `{ success: true }` (envia e-mail de redefinicao; admin nunca define nem ve senha)
+- DELETE `/api/admin/users/{id}` -> `{ success: true }` (revoga sessoes e refresh tokens; dados financeiros ficam)
+
+Grupos e permissoes:
+- GET `/api/admin/permissions` -> string[] (catalogo)
+- GET `/api/admin/groups` -> AccessGroup[]
+- POST `/api/admin/groups` body `{ name, permissions }` -> AccessGroup
+- PATCH `/api/admin/groups/{id}` body `{ name?, permissions? }` -> AccessGroup
+- DELETE `/api/admin/groups/{id}` -> `{ success: true }`
+
+Auditoria:
+- GET `/api/admin/audit?limit=&before=` -> AuditEntry[] (mais recentes primeiro; `before` = id para paginar; `limit` padrao 50, maximo 200)
+
+Regras:
+- Toda acao de Acessos e de conta gera linha no `audit_log`. Acoes: `user.invited`, `user.updated`, `user.blocked`, `user.unblocked`, `user.password_reset_sent`, `user.deleted`, `group.created`, `group.updated`, `group.deleted`, `account.deleted`, `workspace.created`.
+- Admin nao bloqueia, nao exclui e nao tira de si mesmo o grupo Administrador.
+- Enquanto tiver membros, workspace nao fica sem `owner` nem sem membro no grupo Administrador.
+- Grupo `isSystem` nao pode ser excluido nem renomeado; permissoes do Administrador nao podem ser reduzidas.
+- Grupo com membros nao pode ser excluido.
+- Permissao fora do catalogo responde `400`.
+
+Erros:
+- `400` payload invalido; e-mail ja cadastrado; permissao fora do catalogo; protecoes acima.
+- `403` sem `access.manage`; `newWorkspaceName` ou `isAdmin` sem ser admin da plataforma.
+- `404` usuario ou grupo inexistente ou de outro workspace.
+- `409` grupo com membros ou grupo `isSystem` na exclusao.
+- `502` convite criado mas e-mail falhou (como hoje).
