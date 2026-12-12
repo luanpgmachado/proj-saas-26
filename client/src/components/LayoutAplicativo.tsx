@@ -74,25 +74,28 @@ export function LayoutAplicativo({ children }: Props) {
         />
       ) : null}
 
-      <main className="flex-1 min-w-0">
-        <div className="md:hidden sticky top-0 z-20 flex items-center gap-3 h-14 px-4 bg-background/95 border-b border-border">
-          <button
-            ref={botaoMenuRef}
-            type="button"
-            onClick={() => setGavetaAberta(true)}
-            className="w-10 h-10 -ml-2 flex items-center justify-center rounded-md text-foreground hover:bg-secondary focus-ring"
-            aria-label="Abrir menu"
-            aria-expanded={gavetaAberta}
-            aria-controls="menu-principal"
-          >
-            <Menu className="w-5 h-5" aria-hidden="true" />
-          </button>
-          <div className="flex items-center gap-2">
-            <Logo className="w-7 h-7" />
-            <span className="font-semibold text-sm tracking-tight">Finança Familiar</span>
+      <main className="flex-1 min-w-0 pr-safe max-md:pl-safe">
+        {/* Barra do topo no celular: desce abaixo do notch/status bar (área segura). */}
+        <div className="md:hidden sticky top-0 z-20 pt-safe bg-background/95 border-b border-border">
+          <div className="flex items-center gap-3 h-14 px-4">
+            <button
+              ref={botaoMenuRef}
+              type="button"
+              onClick={() => setGavetaAberta(true)}
+              className="w-10 h-10 -ml-2 flex items-center justify-center rounded-md text-foreground hover:bg-secondary focus-ring"
+              aria-label="Abrir menu"
+              aria-expanded={gavetaAberta}
+              aria-controls="menu-principal"
+            >
+              <Menu className="w-5 h-5" aria-hidden="true" />
+            </button>
+            <div className="flex items-center gap-2">
+              <Logo className="w-7 h-7" />
+              <span className="font-semibold text-sm tracking-tight">Finança Familiar</span>
+            </div>
           </div>
         </div>
-        <div id="conteudo" tabIndex={-1} className="max-w-6xl mx-auto px-4 sm:px-6 pb-12 outline-none">
+        <div id="conteudo" tabIndex={-1} className="max-w-6xl mx-auto px-4 sm:px-6 pb-safe-12 outline-none">
           {children}
         </div>
       </main>

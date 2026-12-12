@@ -1,5 +1,19 @@
 # Registro de Testes
 
+## 2026-12-12 — DEV-441: PWA no iPhone
+- Ambiente: nuvem, Node 22, `npm ci` do `package-lock`. Sem navegador disponível (Chrome/Playwright ausentes), então sem Lighthouse nem screenshot.
+- `npx tsc --noEmit -p tsconfig.json`: sem erros. `npm run build`: OK; `dist/public` contém `manifest.webmanifest`, `sw.js` e `icons/`.
+- Build servido localmente (express.static + mesma CSP de `server/index.ts`): `manifest.webmanifest` → `application/manifest+json`; ícones 180/192/512 em `image/png` com dimensões iguais às do manifest; `sw.js` → `application/javascript`, sintaxe válida (`node --check`); `index.html` com manifest, `apple-touch-icon`, `viewport-fit=cover`, `apple-mobile-web-app-capable` e `theme-color`. Resultado: nenhuma falha nos critérios de instalabilidade.
+- Pendente (Luan, iPhone real): instalar pelo Safari, abrir em tela cheia, conferir ícone, barra do topo abaixo do notch, fim das listas acima da barra inferior e o menu lateral.
+
+## 2026-12-12 — DEV-436: login por token (access + refresh rotativo)
+- Ambiente: Postgres 16 local e descartável (porta 5499, banco `dev436`), schema do `main` via `drizzle-kit push` + `migrations/0002_refresh_tokens.sql` aplicado duas vezes (idempotente). API com `npx tsx server/index.ts`, `NODE_ENV` de desenvolvimento. Nada contra produção.
+- Schema: `drizzle-kit push` com o schema da branch sobre o banco migrado pelo SQL respondeu "No changes detected".
+- `scripts/tests/auth-token-e2e.mjs`: 50/50 PASS (cookie web, TokenPair, Bearer, tokens adulterado/expirado/outro segredo, rotação, reuso, corrida, logout, expiração do refresh, reset de senha, exclusão, rate limit).
+- Log do servidor sem tokens nem hashes.
+- `npx tsc -p tsconfig.server.json --noEmit`, `npx tsc --noEmit` e `npm run build`: OK.
+- Reteste depois do merge do `main` com a `DEV-435`: banco novo com o schema anterior à v2, dois usuários, `0001` e `0002` aplicados em ordem (`0002` duas vezes); `drizzle-kit push` "No changes detected"; e2e 50/50; `tsc` e build OK.
+
 ## 2026-12-12 — DEV-438: testes de isolamento entre workspaces (`npm test`)
 - Ambiente: nuvem (agente), Postgres 16 local e descartável (`financa_test`, porta 5510), `TEST_DATABASE_URL` apontando para ele. Nenhum banco de desenvolvimento ou produção usado.
 - Base: `main` em `1c7e20b` (PR #11, DEV-435, já com `workspace_id` no schema; sem o escopo por workspace da DEV-437).
@@ -353,3 +367,16 @@ Reexecução dos passos dependentes de clique com output literal (não parafrase
   - `tsc --noEmit` (client e server) OK; `npm run build` OK.
   - Smoke da API local sobre o banco migrado: `create-user` cria usuario e vinculo `member`; login; POST de categoria, metodo, lancamento, recorrencia (gerou 3 lancamentos), meta, investimento e aporte de reserva gravam no workspace 1; PATCH com `workspaceId: 999` no corpo nao muda o workspace.
 - Fora deste ensaio: copia real do banco de producao (DEV-439).
+
+## 2026-12-12 - DEV-437 - Escopo por workspace (smoke local)
+- Ambiente: PostgreSQL 16 local e descartavel na maquina da nuvem (`drizzle-kit push` + `db:seed` no banco local). Nenhum banco de producao acessado.
+- Dados: workspace 1 "Familia" (seed) com A1 (owner, admin) e A2 (member), workspace 2 com B1, e um usuario sem vinculo.
+- Resultado: 59 checagens, 0 falhas, pela API (cookie de sessao):
+  - Usuario sem workspace recebe 403.
+  - Casal: A1 e A2 veem as mesmas categorias e lancamentos; A2 edita lancamento criado por A1 e A1 ve a edicao.
+  - B1 nao ve categorias, metodos, lancamentos, recorrencias, metas, investimentos, reserva nem aportes de A; resumo do mes, panorama anual e gasto por categoria de B1 ficam zerados.
+  - PATCH e DELETE de B1 em categoria, metodo, lancamento, recorrencia, meta, investimento e reserva de A = 404; DELETE de aportes de A = 404; GET/POST de aportes em meta e investimento de A = 404. Dados de A intactos depois.
+  - Lancamento e recorrencia de B1 com categoria, metodo ou recorrencia de A = 400; A1 usando categoria de B1 = 400.
+  - `POST /recurrences/generate` de B1 gera so a recorrencia de B1.
+  - `workspaceId: 2` no corpo de A1 e ignorado (registro gravado no workspace 1); respostas nao trazem `workspaceId`.
+- `tsc --noEmit` (client e server) OK; `npm run build` OK.

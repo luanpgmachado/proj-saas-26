@@ -3,10 +3,20 @@ import connectPgSimple from "connect-pg-simple";
 import type { Request, Response, NextFunction } from "express";
 import { pool } from "./db";
 import { storage } from "./storage";
+import { verifyAccessToken } from "./accessTokens";
 
 declare module "express-session" {
   interface SessionData {
     userId: number;
+  }
+}
+
+declare global {
+  namespace Express {
+    interface Request {
+      // Usuario autenticado da requisicao (sessao ou Bearer). Preenchido por requireAuth.
+      userId?: number;
+    }
   }
 }
 
@@ -35,19 +45,40 @@ export const sessionMiddleware = session({
   },
 });
 
+// Resolve o usuario da requisicao, uma vez.
+// - Com `Authorization`, so o Bearer vale: token ausente, invalido ou expirado = nao autenticado
+//   (o cliente chama /api/auth/mobile/refresh). O cookie nao e usado como reserva.
+// - Sem `Authorization`, vale o cookie de sessao do web, como antes.
+export function authenticate(req: Request): number | null {
+  if (req.userId) return req.userId;
+  const header = req.headers.authorization;
+  if (header !== undefined) {
+    const match = /^Bearer\s+(\S+)\s*$/i.exec(header);
+    const userId = match ? verifyAccessToken(match[1]) : null;
+    if (userId) req.userId = userId;
+    return userId;
+  }
+  if (req.session?.userId) {
+    req.userId = req.session.userId;
+    return req.userId;
+  }
+  return null;
+}
+
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
-  if (!req.session.userId) {
+  if (!authenticate(req)) {
     return res.status(401).json({ error: "Não autenticado" });
   }
   next();
 }
 
 export async function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  if (!req.session.userId) {
+  const userId = authenticate(req);
+  if (!userId) {
     return res.status(401).json({ error: "Não autenticado" });
   }
   try {
-    const user = await storage.getUserById(req.session.userId);
+    const user = await storage.getUserById(userId);
     if (!user?.isAdmin) {
       return res.status(403).json({ error: "Acesso restrito a administradores" });
     }

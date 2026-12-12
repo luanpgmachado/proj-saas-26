@@ -44,7 +44,7 @@ export default function CreateAccount() {
 
   if (erroToken) {
     return (
-      <main className="min-h-screen w-full flex items-center justify-center bg-background px-4">
+      <main className="min-h-screen w-full flex items-center justify-center bg-background p-safe-4">
         <div className="surface-card w-full max-w-[360px] p-6 text-center">
           <p role="alert" className="text-sm text-destructive">{erroToken}</p>
         </div>
@@ -53,7 +53,7 @@ export default function CreateAccount() {
   }
 
   return (
-    <main className="min-h-screen w-full flex items-center justify-center bg-background px-4">
+    <main className="min-h-screen w-full flex items-center justify-center bg-background p-safe-4">
       <form onSubmit={aoSubmeter} className="surface-card w-full max-w-[360px] p-6">
         <h1 className="text-lg font-semibold mb-1">Criar conta</h1>
         <p className="text-sm text-muted-foreground mb-6">{email ?? "Validando convite..."}</p>

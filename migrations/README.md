@@ -13,8 +13,9 @@ producao (ver `docs/canonicos/RUNBOOK.md`).
 | Arquivo | Issue | O que faz |
 |---|---|---|
 | `0001_multiusuario_workspaces.sql` | DEV-435 | `workspaces`, `workspace_members`, `users.status`, `users.last_login_at`, `workspace_id` NOT NULL nas 7 tabelas financeiras; tudo no workspace "Família" |
+| `0002_refresh_tokens.sql` | DEV-436 | `refresh_tokens` (login por token do PWA/app), indices em `user_id` e `family_id`; nao toca dados existentes |
 
-Proximas da release (numerar na ordem de merge): `refresh_tokens` (DEV-436), grupos de acesso e colunas novas em `tokens` (DEV-443), `audit_log` (DEV-445).
+Proximas da release (numerar na ordem de merge): grupos de acesso e colunas novas em `tokens` (DEV-443), `audit_log` (DEV-445).
 
 ## Como aplicar (local ou copia descartavel)
 ```bash
