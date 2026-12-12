@@ -21,7 +21,7 @@ export default function ForgotPassword() {
   };
 
   return (
-    <main className="min-h-screen w-full flex items-center justify-center bg-background px-4">
+    <main className="min-h-screen w-full flex items-center justify-center bg-background p-safe-4">
       <form onSubmit={aoSubmeter} className="surface-card w-full max-w-[360px] p-6">
         <h1 className="text-lg font-semibold mb-1">Esqueceu a senha?</h1>
         <p className="text-sm text-muted-foreground mb-6">Informe seu email pra receber um link de redefinição.</p>

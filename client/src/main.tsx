@@ -4,6 +4,7 @@ import App from "./App";
 import "./index.css";
 import { AuthProvider } from "./context/AuthContext";
 import { CompetenciaMensalProvider } from "./context/CompetenciaMensalContext";
+import { registrarServiceWorker } from "./lib/registrarServiceWorker";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
@@ -14,3 +15,5 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     </AuthProvider>
   </React.StrictMode>
 );
+
+registrarServiceWorker();

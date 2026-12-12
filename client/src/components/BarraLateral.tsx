@@ -88,7 +88,7 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
     <aside
       id="menu-principal"
       className={[
-        "flex flex-col bg-sidebar h-screen overflow-x-hidden shrink-0",
+        "flex flex-col bg-sidebar h-screen overflow-x-hidden shrink-0 pt-safe pb-safe pl-safe",
         // Mobile: gaveta fora da tela; desktop: sticky ao lado do conteúdo.
         "fixed inset-y-0 left-0 z-40 w-60 transition-transform md:sticky md:top-0 md:translate-x-0 md:z-auto md:transition-smooth",
         gavetaAberta ? "translate-x-0" : "-translate-x-full max-md:invisible",

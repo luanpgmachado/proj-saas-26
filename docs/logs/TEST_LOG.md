@@ -1,5 +1,11 @@
 # Registro de Testes
 
+## 2026-12-12 — DEV-441: PWA no iPhone
+- Ambiente: nuvem, Node 22, `npm ci` do `package-lock`. Sem navegador disponível (Chrome/Playwright ausentes), então sem Lighthouse nem screenshot.
+- `npx tsc --noEmit -p tsconfig.json`: sem erros. `npm run build`: OK; `dist/public` contém `manifest.webmanifest`, `sw.js` e `icons/`.
+- Build servido localmente (express.static + mesma CSP de `server/index.ts`): `manifest.webmanifest` → `application/manifest+json`; ícones 180/192/512 em `image/png` com dimensões iguais às do manifest; `sw.js` → `application/javascript`, sintaxe válida (`node --check`); `index.html` com manifest, `apple-touch-icon`, `viewport-fit=cover`, `apple-mobile-web-app-capable` e `theme-color`. Resultado: nenhuma falha nos critérios de instalabilidade.
+- Pendente (Luan, iPhone real): instalar pelo Safari, abrir em tela cheia, conferir ícone, barra do topo abaixo do notch, fim das listas acima da barra inferior e o menu lateral.
+
 ## 2026-12-12 — DEV-436: login por token (access + refresh rotativo)
 - Ambiente: Postgres 16 local e descartável (porta 5499, banco `dev436`), schema do `main` via `drizzle-kit push` + `migrations/0002_refresh_tokens.sql` aplicado duas vezes (idempotente). API com `npx tsx server/index.ts`, `NODE_ENV` de desenvolvimento. Nada contra produção.
 - Schema: `drizzle-kit push` com o schema da branch sobre o banco migrado pelo SQL respondeu "No changes detected".

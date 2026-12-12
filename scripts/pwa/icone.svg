@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="512" height="512">
+  <!-- Fonte dos ícones do PWA. Quadrado sem cantos arredondados: o iOS e o Android aplicam a própria máscara.
+       A casa fica no centro (dentro da zona segura de 80% dos ícones "maskable"). Mesmo desenho do favicon. -->
+  <rect width="32" height="32" fill="#2563eb"/>
+  <g transform="translate(0 1.5)">
+    <path d="M8 22V13.5L16 7l8 6.5V22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12.5 22v-5h7v5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
