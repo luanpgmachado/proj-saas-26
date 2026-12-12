@@ -343,3 +343,16 @@ Reexecução dos passos dependentes de clique com output literal (não parafrase
   - `tsc --noEmit` (client e server) OK; `npm run build` OK.
   - Smoke da API local sobre o banco migrado: `create-user` cria usuario e vinculo `member`; login; POST de categoria, metodo, lancamento, recorrencia (gerou 3 lancamentos), meta, investimento e aporte de reserva gravam no workspace 1; PATCH com `workspaceId: 999` no corpo nao muda o workspace.
 - Fora deste ensaio: copia real do banco de producao (DEV-439).
+
+## 2026-12-12 - DEV-437 - Escopo por workspace (smoke local)
+- Ambiente: PostgreSQL 16 local e descartavel na maquina da nuvem (`drizzle-kit push` + `db:seed` no banco local). Nenhum banco de producao acessado.
+- Dados: workspace 1 "Familia" (seed) com A1 (owner, admin) e A2 (member), workspace 2 com B1, e um usuario sem vinculo.
+- Resultado: 59 checagens, 0 falhas, pela API (cookie de sessao):
+  - Usuario sem workspace recebe 403.
+  - Casal: A1 e A2 veem as mesmas categorias e lancamentos; A2 edita lancamento criado por A1 e A1 ve a edicao.
+  - B1 nao ve categorias, metodos, lancamentos, recorrencias, metas, investimentos, reserva nem aportes de A; resumo do mes, panorama anual e gasto por categoria de B1 ficam zerados.
+  - PATCH e DELETE de B1 em categoria, metodo, lancamento, recorrencia, meta, investimento e reserva de A = 404; DELETE de aportes de A = 404; GET/POST de aportes em meta e investimento de A = 404. Dados de A intactos depois.
+  - Lancamento e recorrencia de B1 com categoria, metodo ou recorrencia de A = 400; A1 usando categoria de B1 = 400.
+  - `POST /recurrences/generate` de B1 gera so a recorrencia de B1.
+  - `workspaceId: 2` no corpo de A1 e ignorado (registro gravado no workspace 1); respostas nao trazem `workspaceId`.
+- `tsc --noEmit` (client e server) OK; `npm run build` OK.

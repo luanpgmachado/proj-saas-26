@@ -3,6 +3,7 @@ import { storage } from "./storage";
 import type { ParsedQs } from "qs";
 import rateLimit from "express-rate-limit";
 import { requireAuth, requireAdmin } from "./auth";
+import { resolverWorkspace, workspaceDaRequisicao, paraResposta } from "./workspace";
 import { hashPassword, verifyPassword } from "./passwords";
 import { generateToken, hashToken, isExpired, expiryFromNow } from "./tokens";
 import { sendInviteEmail, sendResetPasswordEmail } from "./email";
@@ -250,50 +251,54 @@ router.delete("/admin/users/:id", requireAdmin, asyncHandler(async (req, res) =>
   res.json({ success: true });
 }));
 
+// Daqui para baixo, rotas financeiras: o workspace do usuario e resolvido uma vez por
+// requisicao (server/workspace.ts) e toda chamada a storage leva esse workspaceId (DEV-437).
+router.use(resolverWorkspace);
+
 router.get("/categories", asyncHandler(async (req, res) => {
-  const categories = await storage.getCategories();
-  res.json(categories);
+  const categories = await storage.getCategories(workspaceDaRequisicao(req));
+  res.json(paraResposta(categories));
 }));
 
 router.post("/categories", asyncHandler(async (req, res) => {
-  const category = await storage.createCategory(req.body);
-  res.json(category);
+  const category = await storage.createCategory(workspaceDaRequisicao(req), req.body);
+  res.json(paraResposta(category));
 }));
 
 router.patch("/categories/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const category = await storage.updateCategory(parseInt(id), req.body);
+  const category = await storage.updateCategory(workspaceDaRequisicao(req), parseInt(id), req.body);
   if (!category) return res.status(404).json({ error: "Não encontrado" });
-  res.json(category);
+  res.json(paraResposta(category));
 }));
 
 router.delete("/categories/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const deleted = await storage.deleteCategory(parseInt(id));
+  const deleted = await storage.deleteCategory(workspaceDaRequisicao(req), parseInt(id));
   if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
 router.get("/payment-methods", asyncHandler(async (req, res) => {
-  const methods = await storage.getPaymentMethods();
-  res.json(methods);
+  const methods = await storage.getPaymentMethods(workspaceDaRequisicao(req));
+  res.json(paraResposta(methods));
 }));
 
 router.post("/payment-methods", asyncHandler(async (req, res) => {
-  const method = await storage.createPaymentMethod(req.body);
-  res.json(method);
+  const method = await storage.createPaymentMethod(workspaceDaRequisicao(req), req.body);
+  res.json(paraResposta(method));
 }));
 
 router.patch("/payment-methods/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const method = await storage.updatePaymentMethod(parseInt(id), req.body);
+  const method = await storage.updatePaymentMethod(workspaceDaRequisicao(req), parseInt(id), req.body);
   if (!method) return res.status(404).json({ error: "Não encontrado" });
-  res.json(method);
+  res.json(paraResposta(method));
 }));
 
 router.delete("/payment-methods/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const deleted = await storage.deletePaymentMethod(parseInt(id));
+  const deleted = await storage.deletePaymentMethod(workspaceDaRequisicao(req), parseInt(id));
   if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
@@ -304,55 +309,55 @@ router.get("/transactions", asyncHandler(async (req, res) => {
   const methodId = getQueryString(req.query.methodId);
   const type = getQueryString(req.query.type);
   const group = getQueryString(req.query.group);
-  const transactions = await storage.getTransactions({
+  const transactions = await storage.getTransactions(workspaceDaRequisicao(req), {
     month,
     categoryId: categoryId ? parseInt(categoryId) : undefined,
     methodId: methodId ? parseInt(methodId) : undefined,
     type,
     group,
   });
-  res.json(transactions);
+  res.json(paraResposta(transactions));
 }));
 
 router.post("/transactions", asyncHandler(async (req, res) => {
-  const transaction = await storage.createTransaction(req.body);
-  res.json(transaction);
+  const transaction = await storage.createTransaction(workspaceDaRequisicao(req), req.body);
+  res.json(paraResposta(transaction));
 }));
 
 router.patch("/transactions/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const transaction = await storage.updateTransaction(parseInt(id), req.body);
+  const transaction = await storage.updateTransaction(workspaceDaRequisicao(req), parseInt(id), req.body);
   if (!transaction) return res.status(404).json({ error: "Não encontrado" });
-  res.json(transaction);
+  res.json(paraResposta(transaction));
 }));
 
 router.delete("/transactions/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const deleted = await storage.deleteTransaction(parseInt(id));
+  const deleted = await storage.deleteTransaction(workspaceDaRequisicao(req), parseInt(id));
   if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
 router.get("/recurrences", asyncHandler(async (req, res) => {
-  const recurrences = await storage.getRecurrences();
-  res.json(recurrences);
+  const recurrences = await storage.getRecurrences(workspaceDaRequisicao(req));
+  res.json(paraResposta(recurrences));
 }));
 
 router.post("/recurrences", asyncHandler(async (req, res) => {
-  const recurrence = await storage.createRecurrence(req.body);
-  res.json(recurrence);
+  const recurrence = await storage.createRecurrence(workspaceDaRequisicao(req), req.body);
+  res.json(paraResposta(recurrence));
 }));
 
 router.patch("/recurrences/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const recurrence = await storage.updateRecurrence(parseInt(id), req.body);
+  const recurrence = await storage.updateRecurrence(workspaceDaRequisicao(req), parseInt(id), req.body);
   if (!recurrence) return res.status(404).json({ error: "Não encontrado" });
-  res.json(recurrence);
+  res.json(paraResposta(recurrence));
 }));
 
 router.delete("/recurrences/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const result = await storage.deleteRecurrence(parseInt(id));
+  const result = await storage.deleteRecurrence(workspaceDaRequisicao(req), parseInt(id));
   if (!result) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true, ...result });
 }));
@@ -360,175 +365,172 @@ router.delete("/recurrences/:id", asyncHandler(async (req, res) => {
 router.post("/recurrences/generate", asyncHandler(async (req, res) => {
   const month = getQueryString(req.query.month);
   if (!month) return res.status(400).json({ error: "month é obrigatório" });
-  const transactions = await storage.generateRecurrenceTransactions(month);
-  res.json(transactions);
+  const transactions = await storage.generateRecurrenceTransactions(workspaceDaRequisicao(req), month);
+  res.json(paraResposta(transactions));
 }));
 
 router.get("/months/:month/summary", asyncHandler(async (req, res) => {
   const month = getParamString(req.params.month);
-  const summary = await storage.getMonthSummary(month);
+  const summary = await storage.getMonthSummary(workspaceDaRequisicao(req), month);
   res.json({ month, ...summary });
 }));
 
 router.get("/months/:month/categories", asyncHandler(async (req, res) => {
   const month = getParamString(req.params.month);
-  const categorySpend = await storage.getCategorySpend(month);
+  const categorySpend = await storage.getCategorySpend(workspaceDaRequisicao(req), month);
   res.json(categorySpend);
 }));
 
 router.get("/months/:month/transactions", asyncHandler(async (req, res) => {
   const month = getParamString(req.params.month);
   const group = getQueryString(req.query.group);
-  const transactions = await storage.getTransactions({
+  const transactions = await storage.getTransactions(workspaceDaRequisicao(req), {
     month,
     group,
   });
-  res.json(transactions);
+  res.json(paraResposta(transactions));
 }));
 
 router.get("/years/:year/summary", asyncHandler(async (req, res) => {
   const year = getParamString(req.params.year);
-  const summary = await storage.getAnnualSummary(year);
+  const summary = await storage.getAnnualSummary(workspaceDaRequisicao(req), year);
   res.json(summary);
 }));
 
 router.get("/goals", asyncHandler(async (req, res) => {
-  const goals = await storage.getGoals();
-  res.json(goals);
+  const goals = await storage.getGoals(workspaceDaRequisicao(req));
+  res.json(paraResposta(goals));
 }));
 
 router.post("/goals", asyncHandler(async (req, res) => {
-  const goal = await storage.createGoal(req.body);
-  res.json(goal);
+  const goal = await storage.createGoal(workspaceDaRequisicao(req), req.body);
+  res.json(paraResposta(goal));
 }));
 
 router.patch("/goals/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const goal = await storage.updateGoal(parseInt(id), req.body);
+  const goal = await storage.updateGoal(workspaceDaRequisicao(req), parseInt(id), req.body);
   if (!goal) return res.status(404).json({ error: "Não encontrado" });
-  res.json(goal);
+  res.json(paraResposta(goal));
 }));
 
 router.delete("/goals/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const deleted = await storage.deleteGoal(parseInt(id));
+  const deleted = await storage.deleteGoal(workspaceDaRequisicao(req), parseInt(id));
   if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
 router.get("/goals/:id/contributions", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const contributions = await storage.getGoalContributions(parseInt(id));
+  const contributions = await storage.getGoalContributions(workspaceDaRequisicao(req), parseInt(id));
+  if (!contributions) return res.status(404).json({ error: "Não encontrado" });
   res.json(contributions);
 }));
 
 router.post("/goals/:id/contributions", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const contribution = await storage.createGoalContribution({
-    ...req.body,
-    goalId: parseInt(id),
-  });
+  const contribution = await storage.createGoalContribution(workspaceDaRequisicao(req), parseInt(id), req.body);
+  if (!contribution) return res.status(404).json({ error: "Não encontrado" });
   res.json(contribution);
 }));
 
 router.delete("/goal-contributions/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const deleted = await storage.deleteGoalContribution(parseInt(id));
+  const deleted = await storage.deleteGoalContribution(workspaceDaRequisicao(req), parseInt(id));
   if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
 router.get("/reserve", asyncHandler(async (req, res) => {
-  const reserve = await storage.getReserve();
+  const reserve = await storage.getReserve(workspaceDaRequisicao(req));
   if (!reserve) return res.status(404).json({ error: "Reserva não encontrada" });
-  res.json(reserve);
+  res.json(paraResposta(reserve));
 }));
 
 router.post("/reserve", asyncHandler(async (req, res) => {
-  const reserve = await storage.createReserve(req.body);
-  res.json(reserve);
+  const reserve = await storage.createReserve(workspaceDaRequisicao(req), req.body);
+  res.json(paraResposta(reserve));
 }));
 
 router.patch("/reserve/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const reserve = await storage.updateReserve(parseInt(id), req.body);
+  const reserve = await storage.updateReserve(workspaceDaRequisicao(req), parseInt(id), req.body);
   if (!reserve) return res.status(404).json({ error: "Não encontrado" });
-  res.json(reserve);
+  res.json(paraResposta(reserve));
 }));
 
 router.delete("/reserve/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const deleted = await storage.deleteReserve(parseInt(id));
+  const deleted = await storage.deleteReserve(workspaceDaRequisicao(req), parseInt(id));
   if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
 router.get("/reserve/contributions", asyncHandler(async (req, res) => {
-  const contributions = await storage.getReserveContributions();
+  const contributions = await storage.getReserveContributions(workspaceDaRequisicao(req));
   res.json(contributions);
 }));
 
 router.post("/reserve/contributions", asyncHandler(async (req, res) => {
-  let reserve = await storage.getReserve();
+  const workspaceId = workspaceDaRequisicao(req);
+  let reserve = await storage.getReserve(workspaceId);
   if (!reserve) {
-    reserve = { ...(await storage.createReserve({ name: "Reserva de Emergencia" })), currentCents: 0 };
+    reserve = { ...(await storage.createReserve(workspaceId, { name: "Reserva de Emergencia" })), currentCents: 0 };
   }
-  const contribution = await storage.createReserveContribution({
-    ...req.body,
-    reserveId: reserve.id,
-  });
+  const contribution = await storage.createReserveContribution(workspaceId, reserve.id, req.body);
+  if (!contribution) return res.status(404).json({ error: "Reserva não encontrada" });
   res.json(contribution);
 }));
 
 router.delete("/reserve-contributions/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const deleted = await storage.deleteReserveContribution(parseInt(id));
+  const deleted = await storage.deleteReserveContribution(workspaceDaRequisicao(req), parseInt(id));
   if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
 router.get("/investments", asyncHandler(async (req, res) => {
-  const investments = await storage.getInvestments();
-  res.json(investments);
+  const investments = await storage.getInvestments(workspaceDaRequisicao(req));
+  res.json(paraResposta(investments));
 }));
 
 router.post("/investments", asyncHandler(async (req, res) => {
-  const investment = await storage.createInvestment(req.body);
-  res.json(investment);
+  const investment = await storage.createInvestment(workspaceDaRequisicao(req), req.body);
+  res.json(paraResposta(investment));
 }));
 
 router.patch("/investments/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const investment = await storage.updateInvestment(parseInt(id), req.body);
+  const investment = await storage.updateInvestment(workspaceDaRequisicao(req), parseInt(id), req.body);
   if (!investment) return res.status(404).json({ error: "Não encontrado" });
-  res.json(investment);
+  res.json(paraResposta(investment));
 }));
 
 router.delete("/investments/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const deleted = await storage.deleteInvestment(parseInt(id));
+  const deleted = await storage.deleteInvestment(workspaceDaRequisicao(req), parseInt(id));
   if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));
 
 router.get("/investments/:id/contributions", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const contributions = await storage.getInvestmentContributions(parseInt(id));
+  const contributions = await storage.getInvestmentContributions(workspaceDaRequisicao(req), parseInt(id));
+  if (!contributions) return res.status(404).json({ error: "Não encontrado" });
   res.json(contributions);
 }));
 
 router.post("/investments/:id/contributions", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const contribution = await storage.createInvestmentContribution({
-    ...req.body,
-    investmentId: parseInt(id),
-  });
+  const contribution = await storage.createInvestmentContribution(workspaceDaRequisicao(req), parseInt(id), req.body);
+  if (!contribution) return res.status(404).json({ error: "Não encontrado" });
   res.json(contribution);
 }));
 
 router.delete("/investment-contributions/:id", asyncHandler(async (req, res) => {
   const id = getParamString(req.params.id);
-  const deleted = await storage.deleteInvestmentContribution(parseInt(id));
+  const deleted = await storage.deleteInvestmentContribution(workspaceDaRequisicao(req), parseInt(id));
   if (!deleted) return res.status(404).json({ error: "Não encontrado" });
   res.json({ success: true });
 }));

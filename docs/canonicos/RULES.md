@@ -25,6 +25,7 @@
 
 ## Regras de multiusuario e acesso (v2.0.0)
 - Todo dado financeiro e escopado por workspace; nenhuma funcao de leitura ou escrita financeira sem `workspaceId`.
+- Rotas financeiras pegam o workspace so por `workspaceDaRequisicao(req)` (`server/workspace.ts`, middleware `resolverWorkspace`) e passam como primeiro argumento a `storage`. Respostas financeiras passam por `paraResposta` (sem `workspaceId`).
 - Permissao e verificada no backend em toda rota; esconder botao no frontend nao substitui a verificacao.
 - Nao existe cadastro aberto; conta nasce so por convite da secao Acessos.
 - Senha, token e hash nunca aparecem em log, resposta de API, `audit_log` ou mensagem de erro.
