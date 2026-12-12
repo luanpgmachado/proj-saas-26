@@ -1,5 +1,11 @@
 # Registro PDCA
 
+## 2026-12-12 — Próxima rodada: Panorama Anual e validação do `db:seed`
+- **Plan:** Fechar os pontos abertos do ciclo P-DEV-9. Decisões do Luan: manter Recorrências enxuta; abrir o gráfico do Panorama Anual como issue; validar `db:seed` em banco descartável (nunca em produção).
+- **Do:** Issue `DEV-433` criada no P-DEV-9 (Backlog) para o gráfico de evolução do ano, sem mudança de API. `db:seed` rodado em Postgres 16 local e descartável (`seedtest`, `db:push` antes), sem tocar em produção.
+- **Check:** 1ª execução criou 10 categorias, 5 métodos e 18 transações. 2ª execução pulou ("Banco já possui dados"), sem duplicar. Com uma constraint forçando falha nas transações, o banco ficou com 0 categorias e 0 métodos (rollback de tudo ou nada confirmado). Nenhuma correção necessária no `seed.ts`.
+- **Act:** Implementar `DEV-433` quando priorizado. Falta o Redeploy para o título do PR #4 valer em produção.
+
 ## 2026-12-12 — Fechamento do ciclo P-DEV-9
 - **Plan:** Encerrar o projeto: validar produção, concluir as issues e guardar o relatório da auditoria no repositório.
 - **Do:** Deploy do PR #3 no Coolify pelo Luan; PR #4 corrige o título da aba no login. As 22 issues foram movidas para Concluído. Relatório reconstruído em `docs/auditoria/AUDITORIA_FRONTEND_2026-12-11.md` a partir das notas das issues (o original não foi recuperado).
