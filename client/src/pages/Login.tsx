@@ -24,7 +24,7 @@ export default function Login() {
   };
 
   return (
-    <main className="min-h-screen w-full flex items-center justify-center bg-background px-4">
+    <main className="min-h-screen w-full flex items-center justify-center bg-background p-safe-4">
       <form onSubmit={aoSubmeter} className="surface-card w-full max-w-[360px] p-6">
         <div className="flex items-center gap-3 mb-4">
           <Logo className="w-10 h-10" />
