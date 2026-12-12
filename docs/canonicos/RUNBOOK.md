@@ -62,6 +62,7 @@ Regras da excecao:
 - Execucao (`DEV-442`): janela combinada; aplicar scripts na ordem; redeploy no Coolify.
 - Validacao pos-execucao: os dois usuarios atuais entram e veem os mesmos dados; contagens batem com o ensaio; nenhuma linha financeira com `workspaceId` nulo.
 - Registro: resultado do ensaio em `docs/logs/TEST_LOG.md`; execucao em `docs/logs/PDCA_LOG.md`.
+- Scripts: pasta `migrations/` (convencao, ordem e comandos em `migrations/README.md`). Conferencia: `scripts/db/contagem_linhas.sql` antes e depois, e `scripts/db/verificar_0001.sql` apos a 0001.
 
 ### 1) Sincronizacao com GitHub
 ```powershell

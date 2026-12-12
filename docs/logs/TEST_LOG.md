@@ -326,3 +326,20 @@ Reexecução dos passos dependentes de clique com output literal (não parafrase
   - `INSERT`, `UPDATE`, `DELETE` em `categories` falharam como esperado.
   - Saida final: `All read-only validation probes passed.`
 - Observacao: `psql` nao estava no PATH local. Tentativa de instalacao via `winget install PostgreSQL.PostgreSQL.16` foi interrompida apos o instalador ficar preso; uso imediato documentado via SSH/container.
+
+## 2026-12-12 - DEV-435 - Migracao 0001 multiusuario (ensaio local)
+- Ambiente: PostgreSQL 16 local e descartavel na maquina da nuvem. Nenhum banco de producao acessado.
+- Bancos de teste (schema v1 criado por `drizzle-kit push` com o `shared/schema.ts` do main antes da mudanca):
+  - vazio (sem linhas);
+  - com dados: dados de `replit.sql` (15 categorias) + dados sinteticos (2 usuarios, 1 admin; 2 metodos; 1 recorrencia; 240 lancamentos, parte paga e parte ligada a recorrencia; 2 metas com 12 aportes; 1 reserva com 8 aportes; 2 investimentos com 10 aportes; 1 convite pendente);
+  - sem admin (2 usuarios sem `is_admin`).
+- Resultados:
+  - Migracao rodou do zero e sobre dados; reexecucao sem erro e sem mudanca (idempotente).
+  - Contagens das 12 tabelas iguais antes e depois (`scripts/db/contagem_linhas.sql`).
+  - Conteudo das colunas v1 identico antes e depois (md5 por tabela).
+  - `scripts/db/verificar_0001.sql`: 0 linhas sem workspace, 0 fora do "Familia", 0 usuarios sem vinculo, 0 workspace sem owner. Admin vira `owner`, demais `member`; sem admin, o usuario mais antigo vira `owner`.
+  - Schema migrado igual ao de `drizzle-kit push` com o `shared/schema.ts` novo (pg_dump --schema-only, ignorando ordem de colunas); `drizzle-kit push` sobre o banco migrado: "No changes detected".
+  - Banco novo: `db:push` + `db:seed` cria o workspace "Familia" e os dados ja com `workspace_id`; a 0001 depois disso nao altera nada.
+  - `tsc --noEmit` (client e server) OK; `npm run build` OK.
+  - Smoke da API local sobre o banco migrado: `create-user` cria usuario e vinculo `member`; login; POST de categoria, metodo, lancamento, recorrencia (gerou 3 lancamentos), meta, investimento e aporte de reserva gravam no workspace 1; PATCH com `workspaceId: 999` no corpo nao muda o workspace.
+- Fora deste ensaio: copia real do banco de producao (DEV-439).

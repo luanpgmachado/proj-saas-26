@@ -314,3 +314,18 @@
 - **Do:** Criados artefatos `scripts/reporting/setup-report-readonly.sql`, `scripts/reporting/Test-ReportReadonly.ps1`, `scripts/reporting/sample-report-queries.sql` e `docs/USAGE_REPORTING.md`. Role criada no container PostgreSQL `q80kcs0gsck0co4sgc4sgcgk` sem abrir porta publica. Senha salva em variaveis de usuario Windows, fora do git.
 - **Check:** Validacao read-only executada no PostgreSQL de producao: SELECT permitido; DDL/DML negados; database `financeiro_bl`; role `report_readonly`.
 - **Act:** Manter acesso por SSH/container ou tunel/rede interna. `psql` local segue como melhoria de conveniencia; tentativa via `winget` foi interrompida porque o instalador ficou preso.
+
+## 2026-12-12 - DEV-435 - Modelo multiusuario: workspaces, vinculos e workspace_id
+- **Plan:** Fase 1 da v2.0.0. Dar dono aos dados financeiros com `workspaces` e `workspace_members`, `users.status`/`lastLoginAt`, migracao SQL versionada (nao `db:push`) que poe tudo no workspace "Familia". Nada executado em producao (execucao e da DEV-442, pelo Luan). DEV-436 (`refresh_tokens`) corre em paralelo e tambem mexe em `shared/schema.ts`.
+- **Do:**
+  - `migrations/0001_multiusuario_workspaces.sql` (transacao unica, idempotente) + `migrations/README.md` com a convencao `NNNN_descricao.sql`.
+  - `scripts/db/contagem_linhas.sql` e `scripts/db/verificar_0001.sql` para o ensaio (DEV-439).
+  - `shared/schema.ts`: tabelas `workspaces` e `workspace_members`; `workspaceId` NOT NULL + FK + indice em categories, payment_methods, recurrences, transactions, goals, reserves, investments; `users.status` e `users.lastLoginAt`.
+  - Ponte temporaria em `server/storage.ts`: criacoes financeiras gravam no unico workspace existente e ignoram `workspaceId` vindo do corpo (create e update); usuario novo (convite ou `create-user`) vira membro desse workspace. Recusa com 500 se houver mais de um workspace. `server/seed.ts` cria o workspace "Familia"; backfill herda o workspace do lancamento.
+  - Canonicos: `MODELO_DADOS.md` (arquivos e ordem da migracao), `RUNBOOK.md` (pasta de scripts), `USAGE.md` (banco local com dados).
+- **Check:** tsc (client e server), `npm run build`, migracao do zero e sobre dados de teste, reexecucao, schema igual ao `drizzle-kit push`, smoke da API local. Detalhes em `docs/logs/TEST_LOG.md`.
+- **Act / pendencias:**
+  - DEV-437: escopo por workspace em todas as consultas e rotas; trocar a ponte pelo workspace do usuario autenticado; tirar `workspaceId` das respostas (API_CONTRACT diz que entidades financeiras nao expoem o campo; hoje ele aparece).
+  - DEV-436/DEV-443: atualizar `lastLoginAt` no login e barrar usuario `blocked`.
+  - DEV-443: grupos iniciais e `workspaceId`/`groupId` nos convites pendentes (script proprio).
+  - DEV-439: ensaio sobre copia real do banco de producao.
