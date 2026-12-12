@@ -1,3 +1,5 @@
+import { formatarData } from "../lib/formato";
+import Modal from "../components/Modal";
 import { useState, useEffect } from "react";
 import { api } from "../lib/api";
 import ModalConfirmacao from "../components/ModalConfirmacao";
@@ -158,7 +160,7 @@ export default function Goals() {
         acaoDireita={
           <button
             type="button"
-            className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring flex items-center gap-2"
+            className="btn btn-primario"
             onClick={abrirNovaMeta}
           >
             <Plus className="w-4 h-4" />
@@ -180,17 +182,17 @@ export default function Goals() {
                     {formatCurrency(goal.currentCents)} de {formatCurrency(goal.targetCents)}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    className="h-9 px-3 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                    className="btn btn-secundario btn-sm"
                     onClick={() => abrirEditarMeta(goal)}
                   >
                     Editar
                   </button>
                   <button
                     type="button"
-                    className="h-9 px-3 rounded-md border border-input bg-surface text-sm font-medium text-destructive hover:bg-destructive/10 transition-smooth focus-ring"
+                    className="btn btn-perigo btn-sm"
                     onClick={() => setConfirmarExclusaoMeta(goal.id)}
                   >
                     Excluir
@@ -209,17 +211,17 @@ export default function Goals() {
                   <span className="text-xs text-muted-foreground">
                     Progresso: <span className="font-medium tabular-nums text-foreground">{Math.round(goal.progressPercent)}%</span>
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      className="h-9 px-3 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                      className="btn btn-secundario btn-sm"
                       onClick={() => carregarContribuicoes(goal.id)}
                     >
                       {expandedGoal === goal.id ? "Ocultar Aportes" : "Ver Aportes"}
                     </button>
                     <button
                       type="button"
-                      className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring"
+                      className="btn btn-primario btn-sm"
                       onClick={() => abrirAporte(goal.id)}
                     >
                       + Aporte
@@ -235,13 +237,13 @@ export default function Goals() {
                     {contributions[goal.id].length === 0 ? (
                       <p className="text-sm text-muted-foreground mt-2">Nenhum aporte realizado.</p>
                     ) : (
-                      <div className="mt-3 overflow-x-auto">
+                      <div className="mt-3 overflow-x-auto relative">
                         <table className="w-full text-sm">
                           <thead>
                             <tr className="text-xs text-muted-foreground uppercase tracking-wider">
-                              <th className="text-left font-medium px-4 py-2">Data</th>
-                              <th className="text-right font-medium px-4 py-2">Valor</th>
-                              <th className="text-right font-medium px-4 py-2 w-24"></th>
+                              <th scope="col" className="text-left font-medium px-4 py-2">Data</th>
+                              <th scope="col" className="text-right font-medium px-4 py-2">Valor</th>
+                              <th scope="col" className="text-right font-medium px-4 py-2 w-24"><span className="sr-only">Ações</span></th>
                             </tr>
                           </thead>
                           <tbody>
@@ -253,7 +255,7 @@ export default function Goals() {
                                   idx < contributions[goal.id].length - 1 ? "border-b border-border" : "",
                                 ].join(" ")}
                               >
-                                <td className="px-4 py-2.5 text-muted-foreground tabular-nums">{c.date}</td>
+                                <td className="px-4 py-2.5 text-muted-foreground tabular-nums">{formatarData(c.date)}</td>
                                 <td className="px-4 py-2.5 text-right tabular-nums font-medium">{formatCurrency(c.amountCents)}</td>
                                 <td className="px-4 py-2.5 text-right">
                                   <button
@@ -279,8 +281,8 @@ export default function Goals() {
       )}
 
       {modalMeta ? (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setModalMeta(false)}>
-          <div className="surface-card w-full max-w-[520px] p-0" onClick={(e) => e.stopPropagation()}>
+        <Modal aoFechar={() => setModalMeta(false)} rotulo={editandoMeta ? "Editar Meta" : "Nova Meta"} largura="max-w-[520px]">
+          <div className="p-0">
             <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
               <h3 className="text-lg font-semibold">{editandoMeta ? "Editar Meta" : "Nova Meta"}</h3>
               <button
@@ -302,7 +304,7 @@ export default function Goals() {
                     value={formMeta.name}
                     onChange={(e) => setFormMeta({ ...formMeta, name: e.target.value })}
                     required
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                    className="campo"
                   />
                 </label>
 
@@ -315,7 +317,7 @@ export default function Goals() {
                     value={formMeta.targetCents}
                     onChange={(e) => setFormMeta({ ...formMeta, targetCents: e.target.value })}
                     required
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                    className="campo tabular-nums"
                   />
                 </label>
               </div>
@@ -324,26 +326,26 @@ export default function Goals() {
                 <button
                   type="button"
                   onClick={() => setModalMeta(false)}
-                  className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                  className="btn btn-secundario"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={salvandoMeta}
-                  className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring disabled:opacity-60"
+                  className="btn btn-primario"
                 >
                   {salvandoMeta ? "Salvando..." : "Salvar"}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       {modalAporte !== null ? (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setModalAporte(null)}>
-          <div className="surface-card w-full max-w-[520px] p-0" onClick={(e) => e.stopPropagation()}>
+        <Modal aoFechar={() => setModalAporte(null)} rotulo="Novo Aporte" largura="max-w-[520px]">
+          <div className="p-0">
             <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
               <h3 className="text-lg font-semibold">Novo Aporte</h3>
               <button
@@ -365,7 +367,7 @@ export default function Goals() {
                     value={formAporte.date}
                     onChange={(e) => setFormAporte({ ...formAporte, date: e.target.value })}
                     required
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                    className="campo tabular-nums"
                   />
                 </label>
                 <label>
@@ -377,7 +379,7 @@ export default function Goals() {
                     value={formAporte.amountCents}
                     onChange={(e) => setFormAporte({ ...formAporte, amountCents: e.target.value })}
                     required
-                    className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                    className="campo tabular-nums"
                   />
                 </label>
               </div>
@@ -386,21 +388,21 @@ export default function Goals() {
                 <button
                   type="button"
                   onClick={() => setModalAporte(null)}
-                  className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+                  className="btn btn-secundario"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={salvandoAporte}
-                  className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring disabled:opacity-60"
+                  className="btn btn-primario"
                 >
                   {salvandoAporte ? "Salvando..." : "Salvar"}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       <ModalConfirmacao

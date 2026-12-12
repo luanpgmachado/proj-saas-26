@@ -11,7 +11,9 @@ import {
   LineChart,
   LogOut,
   Users,
+  X,
 } from "lucide-react";
+import { Logo } from "./Logo";
 import { LinkNavegacao } from "./LinkNavegacao";
 import { SeletorCompetenciaMensal } from "./SeletorCompetenciaMensal";
 import { useAuth } from "../context/AuthContext";
@@ -24,17 +26,35 @@ type ItemNav = {
 
 const CHAVE_RECOLHIDA = "ui.sidebar.recolhida";
 
-export function BarraLateral() {
+type Props = {
+  gavetaAberta?: boolean;
+  aoFecharGaveta?: () => void;
+};
+
+export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
   const { usuario, sair } = useAuth();
-  const [recolhida, setRecolhida] = useState(false);
+  const [recolhidaPref, setRecolhidaPref] = useState(false);
+  const [desktop, setDesktop] = useState(() =>
+    typeof window === "undefined" ? true : window.matchMedia("(min-width: 768px)").matches,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const aoMudar = () => setDesktop(mq.matches);
+    mq.addEventListener("change", aoMudar);
+    return () => mq.removeEventListener("change", aoMudar);
+  }, []);
+
+  // Recolher só vale no desktop; na gaveta mobile os rótulos sempre aparecem.
+  const recolhida = recolhidaPref && desktop;
 
   useEffect(() => {
     const valor = localStorage.getItem(CHAVE_RECOLHIDA);
-    if (valor === "1") setRecolhida(true);
+    if (valor === "1") setRecolhidaPref(true);
   }, []);
 
   const alternar = () => {
-    setRecolhida((atual) => {
+    setRecolhidaPref((atual) => {
       const proximo = !atual;
       localStorage.setItem(CHAVE_RECOLHIDA, proximo ? "1" : "0");
       return proximo;
@@ -66,30 +86,40 @@ export function BarraLateral() {
 
   return (
     <aside
+      id="menu-principal"
       className={[
-        "flex flex-col bg-sidebar h-screen sticky top-0 transition-smooth overflow-x-hidden",
-        recolhida ? "w-16" : "w-60",
+        "flex flex-col bg-sidebar h-screen overflow-x-hidden shrink-0",
+        // Mobile: gaveta fora da tela; desktop: sticky ao lado do conteúdo.
+        "fixed inset-y-0 left-0 z-40 w-60 transition-transform md:sticky md:top-0 md:translate-x-0 md:z-auto md:transition-smooth",
+        gavetaAberta ? "translate-x-0" : "-translate-x-full max-md:invisible",
+        recolhida ? "md:w-16" : "md:w-60",
       ].join(" ")}
       aria-label="Menu principal"
     >
       <div className="flex items-center gap-3 px-4 h-16 shrink-0">
-        <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center shrink-0">
-          <Wallet className="w-4 h-4 text-primary-foreground" aria-hidden="true" />
-        </div>
+        <Logo />
         {recolhida ? null : (
           <span className="font-semibold text-foreground text-sm tracking-tight">Finança Familiar</span>
         )}
         <button
           type="button"
+          onClick={() => aoFecharGaveta?.()}
+          className="ml-auto md:hidden w-10 h-10 flex items-center justify-center rounded-md text-muted-foreground hover:bg-secondary focus-ring"
+          aria-label="Fechar menu"
+        >
+          <X className="w-4 h-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           onClick={alternar}
           className={[
-            "ml-auto flex items-center justify-center transition-smooth focus-ring shadow-card-sm border",
+            "ml-auto hidden md:flex items-center justify-center transition-smooth focus-ring shadow-card-sm border",
             recolhida
               ? "w-10 h-10 rounded-xl bg-primary/10 border-primary/30 text-primary hover:bg-primary/15"
               : "w-9 h-9 rounded-md bg-surface border-input text-muted-foreground hover:text-foreground hover:bg-secondary",
           ].join(" ")}
           aria-label={recolhida ? "Expandir menu lateral" : "Recolher menu lateral"}
-          title={recolhida ? "Expandir menu lateral" : "Recolher menu lateral"}
+          aria-expanded={!recolhida}
         >
           <ChevronLeft
             className={[
@@ -152,7 +182,6 @@ export function BarraLateral() {
             onClick={() => sair()}
             className="w-8 h-8 shrink-0 flex items-center justify-center rounded-md text-sidebar-muted hover:text-foreground hover:bg-secondary transition-smooth focus-ring"
             aria-label="Sair"
-            title="Sair"
           >
             <LogOut className="w-4 h-4" />
           </button>

@@ -1,5 +1,17 @@
 # Registro PDCA
 
+## 2026-12-12 — Execução das 22 issues do P-DEV-9 (DEV-411..432)
+- **Plan:** Resolver todas as issues do projeto P-DEV-9. Doc canônico primeiro (`CONTEXT.md`, `UX_BLUEPRINT.md`), depois código.
+- **Do:**
+  - Docs (`DEV-411`, `DEV-428`): mobile no escopo, cor de marca `--brand`, paleta AA, datas `dd/mm/aaaa`, motion, modal único, blueprint alinhado ao código (Recorrências enxuta, Anual só tabela, item Usuários, grupo no modal).
+  - Tokens e CSS (`DEV-412`, `DEV-413`, `DEV-425`, `DEV-426`): `.focus-ring` só em `:focus-visible`; `success`, `destructive`, `warning`, `muted-foreground` e `sidebar-muted` escurecidos (≥ 4,5:1); Inter self-host (`@fontsource-variable/inter`); `prefers-reduced-motion`; `surface-card-hover` removido.
+  - Telas: Lançamentos com data `dd/mm/aaaa`, ordenação por data, selo de status e sem riscado (`DEV-414`, `DEV-415`); Dashboard marca vencidos e conta pendentes reais (`DEV-416`); login e telas públicas com `<main>`, `autocomplete`, `role="alert"` (`DEV-417`); favicon, `noindex`, meta description, título por rota e `robots.txt` (`DEV-418`).
+  - Acessibilidade e mobile (`DEV-419`..`DEV-422`): `Header.tsx` e `MenuLateral.tsx` removidos; `Modal` único para os 11 diálogos; skip link como primeiro foco; `scope` nos `th`; `aria-label` nos ícones; sidebar em gaveta abaixo de 768px; sem overflow horizontal em 390px nas 9 telas.
+  - Design system e identidade (`DEV-423`, `DEV-424`, `DEV-427`): `Botao`, `Campo`, `Select`, `Selo`, `Tabela`, `Modal`, `Logo`; classes `.btn*` e `.campo`; cor estável por categoria; Anual com semântica de cor consistente; cartões de método sem gradiente.
+  - Backend/Infra (`DEV-429`..`DEV-432`): rate limit já corrigido (PR #2); `seed.ts` usa `type`/`isCard` e roda em transação; cabeçalhos de segurança (CSP, HSTS em produção, `nosniff`, `X-Frame-Options`), sem `x-powered-by` e CORS só em dev; mensagens da API acentuadas.
+- **Check:** `tsc` do client e do server sem erros; `npm run build` OK; Playwright com API mockada: 0 erros de console, sem overflow horizontal em 390px e 1280px, primeiro Tab no skip link, modal com `role="dialog"`, foco preso e Esc fecha; servidor em modo produção devolve os cabeçalhos novos e nenhum CORS para origem externa.
+- **Act:** Não rodei `db:seed` (apenas revisão de código; nunca em produção). Falta validar em produção após o deploy: cabeçalhos via `curl -I`, CSP sem bloqueios no console e fonte local carregando. Rotas inexistentes ainda respondem 200 com a SPA (anotado no RUNBOOK).
+
 ## 2026-12-12 — Auditoria de front-end e UX: projeto e issues no Linear (P-DEV-9)
 - **Plan:** Transformar os achados da auditoria de front-end de 2026-12-11 (HEAD `984924f`) em um projeto no Linear, com uma issue por tarefa técnica. Decisões do dono do produto: mobile entra no escopo; o azul atual (`221 83% 53%`) permanece como cor de marca, nomeado nos tokens. Doc canônico primeiro (`CONTEXT.md`, `UX_BLUEPRINT.md`, `RULES.md`).
 - **Do:**

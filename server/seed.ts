@@ -17,7 +17,8 @@ async function seed() {
     process.exit(1);
   }
 
-  const createdCategories = await db.insert(categories).values([
+  await db.transaction(async (tx) => {
+  const createdCategories = await tx.insert(categories).values([
     { name: "Salário", kind: "income", monthlyBudgetCents: null },
     { name: "Freelance", kind: "income", monthlyBudgetCents: null },
     { name: "Moradia", kind: "expense", monthlyBudgetCents: 200000 },
@@ -31,12 +32,12 @@ async function seed() {
   ]).returning();
   console.log(`Criadas ${createdCategories.length} categorias`);
 
-  const createdMethods = await db.insert(paymentMethods).values([
-    { name: "Dinheiro", kind: "cash", closingDay: null, dueDay: null },
-    { name: "Pix", kind: "debit", closingDay: null, dueDay: null },
-    { name: "Cartão Débito", kind: "debit", closingDay: null, dueDay: null },
-    { name: "Cartão Crédito Nubank", kind: "credit", closingDay: 15, dueDay: 22 },
-    { name: "Cartão Crédito Itaú", kind: "credit", closingDay: 10, dueDay: 17 },
+  const createdMethods = await tx.insert(paymentMethods).values([
+    { name: "Dinheiro", type: "cash", isCard: false, closingDay: null, dueDay: null },
+    { name: "Pix", type: "transfer", isCard: false, closingDay: null, dueDay: null },
+    { name: "Cartão Débito", type: "debit", isCard: false, closingDay: null, dueDay: null },
+    { name: "Cartão Crédito Nubank", type: "credit_card", isCard: true, closingDay: 15, dueDay: 22 },
+    { name: "Cartão Crédito Itaú", type: "credit_card", isCard: true, closingDay: 10, dueDay: 17 },
   ]).returning();
   console.log(`Criados ${createdMethods.length} métodos de pagamento`);
 
@@ -56,7 +57,7 @@ async function seed() {
     ? `${now.getFullYear() - 1}-12`
     : `${now.getFullYear()}-${String(now.getMonth()).padStart(2, "0")}`;
 
-  const createdTransactions = await db.insert(transactions).values([
+  const createdTransactions = await tx.insert(transactions).values([
     { description: "Salário mensal", amountCents: 800000, type: "entry", group: "entry", date: `${currentMonth}-05`, categoryId: catMap["Salário"], paymentMethodId: methodMap["Pix"] },
     { description: "Projeto freelance", amountCents: 150000, type: "entry", group: "entry", date: `${currentMonth}-10`, categoryId: catMap["Freelance"], paymentMethodId: methodMap["Pix"] },
     { description: "Aluguel", amountCents: 180000, type: "exit", group: "fixed", date: `${currentMonth}-01`, categoryId: catMap["Moradia"], paymentMethodId: methodMap["Pix"] },
@@ -77,6 +78,7 @@ async function seed() {
     { description: "Supermercado mês anterior", amountCents: 92000, type: "exit", group: "variable", date: `${lastMonth}-10`, categoryId: catMap["Alimentação"], paymentMethodId: methodMap["Cartão Crédito Nubank"] },
   ]).returning();
   console.log(`Criadas ${createdTransactions.length} transações`);
+  });
 
   console.log("Seed concluido com sucesso!");
   await pool.end();

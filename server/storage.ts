@@ -434,7 +434,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(transactions.categoryId, id))
       .limit(1);
     if (txn) {
-      throw new HttpError(409, "Categoria em uso por lancamentos. Remova/edite os lancamentos antes de excluir.");
+      throw new HttpError(409, "Categoria em uso por lançamentos. Remova/edite os lançamentos antes de excluir.");
     }
 
     const [rec] = await db
@@ -443,7 +443,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(recurrences.categoryId, id))
       .limit(1);
     if (rec) {
-      throw new HttpError(409, "Categoria em uso por recorrencias. Remova/edite as recorrencias antes de excluir.");
+      throw new HttpError(409, "Categoria em uso por recorrências. Remova/edite as recorrências antes de excluir.");
     }
 
     const result = await db.delete(categories).where(eq(categories.id, id)).returning();
@@ -513,14 +513,14 @@ export class DatabaseStorage implements IStorage {
 
     if (tipoFinal === "entry") {
       if (isPaidFinal) {
-        throw new HttpError(400, "Nao e possivel marcar lancamento do tipo entry como pago.");
+        throw new HttpError(400, "Não é possível marcar lançamento do tipo entry como pago.");
       }
       normalized.isPaid = false;
       normalized.paidAt = null;
     } else {
       if (isPaidFinal) {
         if (paidAtFinal && !isValidIsoDate(paidAtFinal)) {
-          throw new HttpError(400, "paidAt invalido. Use YYYY-MM-DD.");
+          throw new HttpError(400, "paidAt inválido. Use YYYY-MM-DD.");
         }
         normalized.isPaid = true;
         normalized.paidAt = paidAtFinal ?? getTodayIsoLocal();
@@ -549,7 +549,7 @@ export class DatabaseStorage implements IStorage {
     const paidAtFinal = (normalizedPatch.paidAt ?? existing.paidAt) as string | null;
 
     if (normalizedPatch.isPaid === true && tipoFinal !== "exit") {
-      throw new HttpError(400, "Apenas lancamentos do tipo exit podem ser marcados como pagos.");
+      throw new HttpError(400, "Apenas lançamentos do tipo exit podem ser marcados como pagos.");
     }
 
     if (tipoFinal === "entry") {
@@ -558,7 +558,7 @@ export class DatabaseStorage implements IStorage {
     } else {
       if (isPaidFinal) {
         if (paidAtFinal && !isValidIsoDate(paidAtFinal)) {
-          throw new HttpError(400, "paidAt invalido. Use YYYY-MM-DD.");
+          throw new HttpError(400, "paidAt inválido. Use YYYY-MM-DD.");
         }
         normalizedPatch.isPaid = true;
         if (!paidAtFinal) {

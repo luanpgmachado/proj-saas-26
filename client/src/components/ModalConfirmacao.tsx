@@ -1,3 +1,5 @@
+import Modal from "./Modal";
+
 type ModalConfirmacaoProps = {
   aberto: boolean;
   titulo: string;
@@ -24,8 +26,8 @@ export default function ModalConfirmacao({
   if (!aberto) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={aoCancelar}>
-      <div className="surface-card w-full max-w-[420px] p-0" onClick={(e) => e.stopPropagation()}>
+    <Modal aoFechar={aoCancelar} rotulo={titulo} largura="max-w-[420px]">
+      <div>
         <div className="px-6 pt-6 pb-0">
           <h3 className="text-lg font-semibold">{titulo}</h3>
         </div>
@@ -36,7 +38,7 @@ export default function ModalConfirmacao({
               type="button"
               onClick={aoCancelar}
               disabled={confirmando}
-              className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring disabled:opacity-60"
+              className="btn btn-secundario"
             >
               {textoCancelar}
             </button>
@@ -56,6 +58,6 @@ export default function ModalConfirmacao({
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { X } from "lucide-react";
+import Modal from "./Modal";
 
 export type DadosLancamento = {
   description: string;
@@ -144,8 +145,8 @@ export default function ModalLancamento({ aberto, aoFechar, aoSalvar, transacaoI
   const modoEdicao = !!transacaoInicial;
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={aoFechar}>
-      <div className="surface-card w-full max-w-[600px] p-0" onClick={(event) => event.stopPropagation()}>
+    <Modal aoFechar={aoFechar} rotulo={modoEdicao ? "Editar lançamento" : "Novo lançamento"} largura="max-w-[600px]">
+      <div>
         <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
           <h3 className="text-lg font-semibold">{modoEdicao ? "Editar lançamento" : "Novo lançamento"}</h3>
           <button
@@ -167,7 +168,7 @@ export default function ModalLancamento({ aberto, aoFechar, aoSalvar, transacaoI
                 value={descricao}
                 onChange={(event) => setDescricao(event.target.value)}
                 placeholder="Ex: Supermercado, Aluguel, Freelance..."
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                className="campo"
               />
             </label>
 
@@ -179,7 +180,7 @@ export default function ModalLancamento({ aberto, aoFechar, aoSalvar, transacaoI
                 placeholder="R$ 0,00"
                 value={textoValor}
                 onChange={(event) => aoAlterarValor(event.target.value)}
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                className="campo tabular-nums"
               />
             </label>
 
@@ -189,7 +190,7 @@ export default function ModalLancamento({ aberto, aoFechar, aoSalvar, transacaoI
                 type="date"
                 value={data}
                 onChange={(event) => setData(event.target.value)}
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring tabular-nums"
+                className="campo tabular-nums"
               />
             </label>
 
@@ -198,7 +199,7 @@ export default function ModalLancamento({ aberto, aoFechar, aoSalvar, transacaoI
               <select
                 value={categoriaId}
                 onChange={(event) => setCategoriaId(event.target.value)}
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                className="campo"
               >
                 <option value="">Selecione</option>
                 {categorias.map((categoria) => (
@@ -214,7 +215,7 @@ export default function ModalLancamento({ aberto, aoFechar, aoSalvar, transacaoI
               <select
                 value={metodoPagamentoId}
                 onChange={(event) => setMetodoPagamentoId(event.target.value)}
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                className="campo"
               >
                 <option value="">Selecione</option>
                 {metodosPagamento.map((metodo) => (
@@ -230,7 +231,7 @@ export default function ModalLancamento({ aberto, aoFechar, aoSalvar, transacaoI
               <select
                 value={tipo}
                 onChange={(event) => aoAlterarTipo(event.target.value as "entry" | "exit")}
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+                className="campo"
               >
                 <option value="entry">Entrada</option>
                 <option value="exit">Saída</option>
@@ -243,7 +244,7 @@ export default function ModalLancamento({ aberto, aoFechar, aoSalvar, transacaoI
                 value={grupo}
                 onChange={(event) => setGrupo(event.target.value as "fixed" | "variable" | "installment" | "entry")}
                 disabled={tipo === "entry"}
-                className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring disabled:opacity-60"
+                className="campo disabled:opacity-60"
               >
                 {gruposDisponiveis.map((grupoItem) => (
                   <option key={grupoItem.value} value={grupoItem.value}>
@@ -264,7 +265,7 @@ export default function ModalLancamento({ aberto, aoFechar, aoSalvar, transacaoI
             <button
               type="button"
               onClick={aoFechar}
-              className="h-10 px-4 rounded-md border border-input bg-surface text-sm font-medium text-foreground hover:bg-secondary transition-smooth focus-ring"
+              className="btn btn-secundario"
               disabled={salvando}
             >
               Cancelar
@@ -272,13 +273,13 @@ export default function ModalLancamento({ aberto, aoFechar, aoSalvar, transacaoI
             <button
               type="submit"
               disabled={!podeSalvar || salvando}
-              className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm transition-smooth hover:brightness-[0.98] focus-ring disabled:opacity-60"
+              className="btn btn-primario"
             >
               {salvando ? "Salvando..." : modoEdicao ? "Atualizar" : "Salvar"}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

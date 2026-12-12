@@ -1,5 +1,5 @@
-import { Suspense, lazy } from "react";
-import { Route, Switch } from "wouter";
+import { Suspense, lazy, useEffect } from "react";
+import { Route, Switch, useLocation } from "wouter";
 import { LayoutAplicativo } from "./components/LayoutAplicativo";
 import { useAuth } from "./context/AuthContext";
 import Login from "./pages/Login";
@@ -18,8 +18,29 @@ const Recurrences = lazy(() => import("./pages/Recurrences"));
 const Categories = lazy(() => import("./pages/Categories"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
 
+const TITULOS: Record<string, string> = {
+  "/": "Dashboard",
+  "/transactions": "Lançamentos",
+  "/payment-methods": "Métodos de Pagamento",
+  "/annual": "Panorama Anual",
+  "/goals": "Metas",
+  "/investments": "Investimentos",
+  "/recurrences": "Recorrências",
+  "/categories": "Categorias",
+  "/admin/users": "Usuários",
+  "/criar-conta": "Criar conta",
+  "/esqueci-senha": "Esqueci a senha",
+  "/redefinir-senha": "Redefinir senha",
+};
+
 export default function App() {
   const { usuario, carregando } = useAuth();
+  const [location] = useLocation();
+
+  useEffect(() => {
+    const tela = TITULOS[location] ?? (usuario ? "Dashboard" : "Entrar");
+    document.title = `${tela} · Finança Familiar`;
+  }, [location, usuario]);
 
   if (carregando) {
     return (

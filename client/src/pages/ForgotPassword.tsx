@@ -21,7 +21,7 @@ export default function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-background px-4">
+    <main className="min-h-screen w-full flex items-center justify-center bg-background px-4">
       <form onSubmit={aoSubmeter} className="surface-card w-full max-w-[360px] p-6">
         <h1 className="text-lg font-semibold mb-1">Esqueceu a senha?</h1>
         <p className="text-sm text-muted-foreground mb-6">Informe seu email pra receber um link de redefinição.</p>
@@ -30,20 +30,21 @@ export default function ForgotPassword() {
           <span className="block text-xs font-medium text-muted-foreground mb-1">Email</span>
           <input
             type="email"
+            autoComplete="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
             autoFocus
-            className="w-full h-10 px-3 rounded-md bg-surface border border-input text-sm focus-ring"
+            className="campo"
           />
         </label>
 
-        {mensagem ? <p className="text-sm text-muted-foreground mb-4">{mensagem}</p> : null}
+        {mensagem ? <p role="status" className="text-sm text-muted-foreground mb-4">{mensagem}</p> : null}
 
         <button
           type="submit"
           disabled={enviando}
-          className="w-full h-10 rounded-md bg-primary text-primary-foreground text-sm font-medium shadow-card-sm hover:brightness-[0.98] transition-smooth focus-ring disabled:opacity-60"
+          className="btn btn-primario w-full"
         >
           {enviando ? "Enviando..." : "Enviar link"}
         </button>
@@ -52,6 +53,6 @@ export default function ForgotPassword() {
           Voltar pro login
         </Link>
       </form>
-    </div>
+    </main>
   );
 }
