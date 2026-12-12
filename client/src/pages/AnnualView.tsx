@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { api } from "../lib/api";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { GraficoAnual, type LinhaAnual } from "../components/GraficoAnual";
 
 const formatCurrency = (cents: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
@@ -15,7 +16,7 @@ const monthNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set
 
 export default function AnnualView() {
   const [year, setYear] = useState(() => new Date().getFullYear().toString());
-  const [summary, setSummary] = useState<any[]>([]);
+  const [summary, setSummary] = useState<LinhaAnual[]>([]);
 
   useEffect(() => {
     api.getAnnualSummary(year).then(setSummary).catch(console.error);
@@ -94,6 +95,8 @@ export default function AnnualView() {
           </table>
         </div>
       </div>
+
+      <GraficoAnual ano={year} dados={summary} rotulosMes={monthNames} formatarMoeda={formatCurrency} />
     </div>
   );
 }

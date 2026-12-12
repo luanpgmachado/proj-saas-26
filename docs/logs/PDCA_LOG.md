@@ -1,5 +1,11 @@
 # Registro PDCA
 
+## 2026-12-12 — Gráfico de evolução do ano no Panorama Anual (DEV-433)
+- **Plan:** Gráfico simples abaixo da tabela do Panorama Anual com entradas, saídas e saldo por mês, usando `getAnnualSummary` (sem mudança de API). Blueprint atualizado antes do código.
+- **Do:** `client/src/components/GraficoAnual.tsx` (SVG próprio, sem biblioteca nova; cores só por token; saídas hachuradas; saldo em linha; `role="img"` + `aria-label` com melhor/pior mês; estado vazio; sem animação e sem interação) e uso em `AnnualView.tsx`. `UX_BLUEPRINT.md`: seção do Panorama Anual descreve o gráfico.
+- **Check:** `tsc` e `npm run build` sem erros. Contraste contra fundo branco: entradas 6,0:1, saídas 5,8:1, saldo 17,9:1, rótulos 6,6:1. SVG renderizado em 952px (área do card em 1280px) e 318px (área do card em 390px) sem elementos fora da área; ano zerado mostra o texto de estado vazio. Screenshots de página não foram feitos: o ambiente de nuvem não tem navegador para o Playwright.
+- **Act:** Tirar os screenshots antes/depois em 1280px e 390px localmente antes do merge.
+
 ## 2026-12-12 — Canônicos da v2.0.0: multiusuário, auth por token, permissões e seção Acessos (DEV-434)
 - **Plan:** Fase 0 da release v2.0.0 (projeto `P-DEV-9`, milestone "v2.0.0 — multiusuário e PWA"). Doc canônico antes do código; destrava `DEV-435`, `DEV-436` e `DEV-441`. Decisões do Luan em 12/12: dados atuais compartilhados num workspace "Família"; só grupos de acesso e permissões (regras financeiras fora); cadastro só pela seção Acessos, gerida por admin; PWA agora, app Expo adiado; migração em produção autorizada com backup e ensaio, executada pelo Luan.
 - **Do:** Só documentação, nenhum código.
