@@ -1,5 +1,11 @@
 # Registro de Testes
 
+## 2026-12-12 — DEV-441: PWA no iPhone
+- Ambiente: nuvem, Node 22, `npm ci` do `package-lock`. Sem navegador disponível (Chrome/Playwright ausentes), então sem Lighthouse nem screenshot.
+- `npx tsc --noEmit -p tsconfig.json`: sem erros. `npm run build`: OK; `dist/public` contém `manifest.webmanifest`, `sw.js` e `icons/`.
+- Build servido localmente (express.static + mesma CSP de `server/index.ts`): `manifest.webmanifest` → `application/manifest+json`; ícones 180/192/512 em `image/png` com dimensões iguais às do manifest; `sw.js` → `application/javascript`, sintaxe válida (`node --check`); `index.html` com manifest, `apple-touch-icon`, `viewport-fit=cover`, `apple-mobile-web-app-capable` e `theme-color`. Resultado: nenhuma falha nos critérios de instalabilidade.
+- Pendente (Luan, iPhone real): instalar pelo Safari, abrir em tela cheia, conferir ícone, barra do topo abaixo do notch, fim das listas acima da barra inferior e o menu lateral.
+
 ## 2026-08-03 — Task 13: Docs + verificação e2e final de gestão de contas (convite, admin, recuperação de senha)
 - Ambiente: local (build produção — `npm run build` + `node dist/server.js`, `http://localhost:3001`), `DATABASE_URL` apontando para container Docker `financa-dev-db` (porta 5433, banco `financeiro_bl`). SMTP real (Hostinger, `noreply@meucontrole.cloud`) e `APP_URL=http://localhost:3001` setados via variável de ambiente do processo. Conta admin: `admin-teste@example.com` / `senha-forte-789` (criada na Task 7).
 - Contexto: nesta rodada, `client/src/pages/CreateAccount.tsx` já tinha o fix do commit `f52b072` ("navigate to dashboard after invite redemption") aplicado — uma rodada anterior desta mesma task havia sido reportada como BLOCKED por causa desse bug (conta era criada e logada, mas a tela ficava em branco em `/criar-conta` em vez de cair no dashboard). Esta rodada reexecuta o checklist completo do zero com o fix já aplicado.

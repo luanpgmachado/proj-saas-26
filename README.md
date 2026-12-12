@@ -24,3 +24,17 @@ legibilidade, previsibilidade e controle explicito.
 ## Canonicos
 Os arquivos em `docs/` sao a base de referencia do projeto. O README apenas
 aponta a estrutura e o fluxo de leitura.
+
+## Instalar no iPhone (PWA)
+O app pode ficar na tela de início do iPhone, abrindo em tela cheia como um app.
+
+1. Abra o endereço do app no **Safari** (precisa ser o Safari).
+2. Toque em **Compartilhar** (quadrado com a seta para cima).
+3. Role e toque em **Adicionar à Tela de Início**.
+4. Confirme o nome "Finanças" e toque em **Adicionar**.
+5. Abra pelo ícone novo na tela de início e faça login.
+
+O app instalado guarda o próprio login, separado do Safari. Ele precisa de internet:
+dados financeiros nunca ficam guardados no aparelho pelo service worker.
+Ícones: gerados por `python3 scripts/pwa/gerar-icones.py` (desenho em `scripts/pwa/icone.svg`).
+

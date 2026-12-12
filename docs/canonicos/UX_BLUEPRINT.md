@@ -203,5 +203,6 @@
 ## PWA no iPhone (v2.0.0)
 - Instalavel pela tela inicial: manifest com nome "Finança Familiar", icones, `display: standalone`, cor de tema = `--brand`.
 - Respeita area segura (notch e barra inferior) com `env(safe-area-inset-*)`.
+- Service worker minimo, do proprio dominio: guarda so arquivos estaticos (`/assets`, icones) e a casca da pagina para abrir sem internet; nunca guarda `/api` nem dados financeiros.
 - Login persistente: o app renova o acesso sem pedir login de novo enquanto o refresh token for valido; ao expirar, volta ao login.
 - Sem tela de "instale o app" insistente; no maximo uma dica discreta no login em Safari iOS fora do modo standalone.

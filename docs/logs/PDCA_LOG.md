@@ -1,5 +1,17 @@
 # Registro PDCA
 
+## 2026-12-12 — PWA no iPhone: manifest, ícones, tela cheia e área segura (DEV-441)
+- **Plan:** Fase 4 da v2.0.0 (`P-DEV-9`), papel Frontend. Alvo em `UX_BLUEPRINT.md` (seção "PWA no iPhone"). Sem mudança no `server/` nem no contrato da API. A CSP atual (`default-src 'self'`, `script-src 'self'`) já cobre manifest e service worker do mesmo domínio. Fora do escopo: login persistente por token (`DEV-444`) e a dica discreta de instalação no login (opcional no blueprint).
+- **Do:**
+  - `client/public/manifest.webmanifest`: nome "Finança Familiar", nome curto "Finanças", `display: standalone`, `theme_color` `#2563eb` (= `--brand`, `221 83% 53%`), fundo `#f8fafc`, ícones 192, 512 (também `maskable`) e 180.
+  - Ícones PNG em `client/public/icons/` (mesmo desenho do favicon, quadrado sem transparência), gerados por `scripts/pwa/gerar-icones.py` a partir de `scripts/pwa/icone.svg`.
+  - `client/index.html`: `viewport-fit=cover`, `apple-touch-icon`, `apple-mobile-web-app-capable`, título "Finanças", status bar `default` (texto escuro legível sobre o fundo claro), link do manifest.
+  - `client/public/sw.js` + `client/src/lib/registrarServiceWorker.ts` (só no build de produção): cache só de `/assets/*` e `/icons/*`; navegação sempre pela rede, com a casca salva só sem internet; `/api` nunca interceptado.
+  - Área segura: utilitários `pt/pb/pl/pr-safe`, `pb-safe-12` e `p-safe-4` em `index.css`; aplicados na barra do topo mobile, gaveta/sidebar, fim do conteúdo, modal e telas de login/convite/senha.
+  - `README.md`: passo a passo de instalação no iPhone. `UX_BLUEPRINT.md`: regra do service worker sem dados financeiros.
+- **Check:** `npx tsc --noEmit -p tsconfig.json` sem erros; `npm run build` OK. Build servido localmente com a mesma CSP: manifest com `application/manifest+json`, ícones com tamanho certo, `sw.js` válido, nenhuma falha nos critérios de instalabilidade (checagem por script). Lighthouse não rodou: não há navegador no ambiente da nuvem, e o Lighthouse atual (12+) não tem mais a categoria PWA.
+- **Act:** Teste real no iPhone fica com o Luan (passo a passo no PR). `DEV-444` (login persistente) segue bloqueada por esta.
+
 ## 2026-12-12 — Canônicos da v2.0.0: multiusuário, auth por token, permissões e seção Acessos (DEV-434)
 - **Plan:** Fase 0 da release v2.0.0 (projeto `P-DEV-9`, milestone "v2.0.0 — multiusuário e PWA"). Doc canônico antes do código; destrava `DEV-435`, `DEV-436` e `DEV-441`. Decisões do Luan em 12/12: dados atuais compartilhados num workspace "Família"; só grupos de acesso e permissões (regras financeiras fora); cadastro só pela seção Acessos, gerida por admin; PWA agora, app Expo adiado; migração em produção autorizada com backup e ensaio, executada pelo Luan.
 - **Do:** Só documentação, nenhum código.
