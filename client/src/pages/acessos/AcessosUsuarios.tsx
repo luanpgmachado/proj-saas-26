@@ -47,6 +47,7 @@ export default function AcessosUsuarios() {
   // Motivo, em texto, de bloquear e excluir estarem desligados (protecoes do backend).
   const motivoSemRemover = (u: UsuarioAdmin): string | null => {
     if (u.id === usuario?.id) return "Você não pode bloquear nem excluir a si mesmo.";
+    if (u.isAdmin && !usuario?.isAdmin) return "Só o admin da plataforma bloqueia ou exclui esta conta.";
     if (idAdministrador !== undefined && u.groupIds.includes(idAdministrador) && membrosAdministradores <= 1) {
       return "Último administrador: dê o grupo Administrador a outra pessoa antes.";
     }
@@ -431,6 +432,8 @@ function ModalEdicao({ alvo, grupos, souEu, souAdminDaPlataforma, aoFechar, aoSa
 
   const administrador = grupos.find((g) => g.isSystem && g.name === GRUPO_ADMINISTRADOR);
   const travarAdministrador = souEu && administrador !== undefined && alvo.groupIds.includes(administrador.id);
+  // O email da conta de um admin da plataforma so e trocado por outro admin da plataforma.
+  const travarEmail = alvo.isAdmin && !souAdminDaPlataforma;
 
   const alternarGrupo = (id: number, marcado: boolean) =>
     setGruposMarcados((atual) => (marcado ? [...atual, id] : atual.filter((g) => g !== id)));
@@ -446,9 +449,10 @@ function ModalEdicao({ alvo, grupos, souEu, souAdminDaPlataforma, aoFechar, aoSa
     try {
       const dados: Parameters<typeof api.updateUser>[1] = {
         name: nome.trim(),
-        email: email.trim().toLowerCase(),
         groupIds: gruposMarcados,
       };
+      const emailNormalizado = email.trim().toLowerCase();
+      if (emailNormalizado !== alvo.email) dados.email = emailNormalizado;
       if (role !== alvo.role) dados.role = role;
       if (souAdminDaPlataforma && isAdmin !== alvo.isAdmin) dados.isAdmin = isAdmin;
       aoSalvar(await api.updateUser(alvo.id, dados));
@@ -464,7 +468,20 @@ function ModalEdicao({ alvo, grupos, souEu, souAdminDaPlataforma, aoFechar, aoSa
       <form className="p-6 space-y-4" onSubmit={salvar}>
         <h3 className="text-lg font-semibold">Editar {alvo.name}</h3>
         <Campo rotulo="Nome" value={nome} onChange={(e) => setNome(e.target.value)} required />
-        <Campo rotulo="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <Campo
+          rotulo="E-mail"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+          disabled={travarEmail}
+          aria-describedby={travarEmail ? "aviso-email-admin" : undefined}
+        />
+        {travarEmail ? (
+          <p id="aviso-email-admin" className="text-xs text-muted-foreground -mt-2">
+            Só o admin da plataforma troca o e-mail desta conta.
+          </p>
+        ) : null}
 
         <fieldset>
           <legend className="block text-xs font-medium text-muted-foreground mb-2">Grupos</legend>
