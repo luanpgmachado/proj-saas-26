@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, integer, date, text, boolean, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, integer, date, text, boolean, timestamp, index, jsonb } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
 // Workspace = um "lar". Dono de todos os dados financeiros (v2.0.0, DEV-435).
@@ -149,6 +149,20 @@ export const refreshTokens = pgTable("refresh_tokens", {
   familyIdx: index("refresh_tokens_family_id_idx").on(t.familyId),
 }));
 
+// DEV-445: trilha de auditoria das acoes de governanca de acesso e de conta.
+// Ator e workspace ficam nulos se forem excluidos (historico preservado). metadata nunca
+// leva senha, token ou hash (docs/canonicos/RULES.md).
+export const auditLog = pgTable("audit_log", {
+  id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").references(() => workspaces.id, { onDelete: "set null" }),
+  actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+  action: varchar("action", { length: 50 }).notNull(),
+  targetType: varchar("target_type", { length: 20 }).notNull(),
+  targetId: varchar("target_id", { length: 64 }),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [index("audit_log_workspace_id_idx").on(t.workspaceId)]);
+
 export const workspacesRelations = relations(workspaces, ({ many }) => ({
   members: many(workspaceMembers),
 }));
@@ -261,6 +275,8 @@ export type InsertInvestmentContribution = typeof investmentContributions.$infer
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 export type Token = typeof tokens.$inferSelect;
+export type AuditLogEntry = typeof auditLog.$inferSelect;
+export type InsertAuditLogEntry = typeof auditLog.$inferInsert;
 export type InsertToken = typeof tokens.$inferInsert;
 export type RefreshToken = typeof refreshTokens.$inferSelect;
 export type InsertRefreshToken = typeof refreshTokens.$inferInsert;

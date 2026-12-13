@@ -288,7 +288,9 @@ Erros:
 
 Regras:
 - Rate limit de login: 5 falhas por 15 min por IP (sucessos nao contam). Vale tambem para o login por token.
-- Login e redeem atualizam `lastLoginAt`.
+- Login (web e por token) e redeem atualizam `lastLoginAt`.
+- Bloqueio so e revelado depois da senha certa: senha errada de usuario bloqueado responde `401`, como qualquer senha errada.
+- Sessao ou access token de usuario bloqueado ou excluido deixa de valer na requisicao seguinte (`403` bloqueado, `401` excluido), inclusive em `/auth/me`.
 - Nao existe rota de cadastro aberto: conta so nasce por convite (`redeem`).
 
 Erros:
@@ -310,14 +312,14 @@ Regras:
 - `deviceName` e opcional (texto livre, ate 100 caracteres) e serve so para identificar o dispositivo.
 - Access token: JWT HS256 com `sub` = id do usuario, `typ = access`, validade de 15 min.
 - `401` de refresh responde `{ error: "Sessão expirada. Entre novamente." }` (sem dizer se o token era invalido, expirado ou reutilizado).
-- Ate a `DEV-435`/`DEV-437` entrarem, `user` traz os campos atuais (`id`, `email`, `name`, `isAdmin`); `status`, `workspace` e `permissions` chegam com elas, nas duas formas de login.
+- `user` traz `id`, `email`, `name`, `isAdmin` e `status` (desde a `DEV-445`); `workspace` e `permissions` chegam com a `DEV-443`, nas duas formas de login.
 - Cookie de sessao do web continua funcionando sem mudanca.
 - Onde o PWA guarda os tokens e decidido na `DEV-444` (nunca em log, URL ou mensagem de erro).
 
 Erros:
 - `400` payload invalido.
-- `401` credenciais invalidas, refresh invalido, expirado ou reutilizado; access token expirado (cliente chama `/refresh`).
-- `403` usuario bloqueado.
+- `401` credenciais invalidas, refresh invalido, expirado ou reutilizado; access token expirado (cliente chama `/refresh`). Bloquear revoga os refresh tokens, entao o refresh de quem foi bloqueado normalmente responde `401`.
+- `403` usuario bloqueado (login; refresh emitido antes do bloqueio e ainda nao revogado).
 - `429` rate limit (login).
 
 ### Conta (usuario autenticado)
@@ -334,7 +336,9 @@ Erros:
 - `409` quando ha outros membros no workspace e o usuario e o ultimo `owner` ou o ultimo membro do grupo Administrador (transferir antes).
 
 ### Acessos (somente `access.manage`)
-Todas as rotas abaixo exigem `access.manage` e atuam so no workspace de quem chama. `isAdmin` (admin da plataforma) e o unico que pode convidar para um workspace novo; gerir outro workspace fica fora da v2.0.0.
+Todas as rotas abaixo exigem `access.manage` e atuam so no workspace de quem chama.
+
+> Estado em 2026-12-13 (`DEV-445`, antes da `DEV-443`): ate os grupos existirem, `access.manage` = admin da plataforma (`isAdmin`), em `requireAccessManage` (`server/auth.ts`). Implementado: listar usuarios e convites pendentes, convidar, editar (`name`, `email`, `role`, `isAdmin`), bloquear, desbloquear, reset de senha, excluir e trilha de auditoria. Chegam com a `DEV-443`: `groupIds` no AdminUser e no PATCH (hoje o PATCH com `groupIds` responde `400`), `groupId` no convite e no PendingInvite (hoje ignorado), `newWorkspaceName` (hoje `400`), rotas de grupos e permissoes, e a regra "membro no grupo Administrador" (hoje vale "nao tira o proprio admin"). `DELETE /api/auth/me` (conta) fica fora da `DEV-445`. `isAdmin` (admin da plataforma) e o unico que pode convidar para um workspace novo; gerir outro workspace fica fora da v2.0.0.
 Caminhos `/api/admin/users` existentes sao mantidos e estendidos.
 
 Usuarios:
@@ -346,9 +350,9 @@ Usuarios:
 - PATCH `/api/admin/users/{id}` body `{ name?, email?, groupIds?, role?, isAdmin? }` -> AdminUser
   - `role`: `owner` | `member` (posse do workspace; permite transferir a posse).
   - `isAdmin` so pode ser alterado por `isAdmin`.
-- POST `/api/admin/users/{id}/block` -> AdminUser (status `blocked`, revoga sessoes e refresh tokens)
-- POST `/api/admin/users/{id}/unblock` -> AdminUser
-- POST `/api/admin/users/{id}/reset-password` -> `{ success: true }` (envia e-mail de redefinicao; admin nunca define nem ve senha)
+- POST `/api/admin/users/{id}/block` -> AdminUser (status `blocked`, revoga sessoes e refresh tokens; repetir nao gera nova linha na trilha)
+- POST `/api/admin/users/{id}/unblock` -> AdminUser (repetir nao gera nova linha na trilha)
+- POST `/api/admin/users/{id}/reset-password` -> `{ success: true }` (envia e-mail de redefinicao, o mesmo link de 1 hora do "Esqueci a senha"; admin nunca define nem ve senha; `502` se o e-mail falhar, sem linha na trilha)
 - DELETE `/api/admin/users/{id}` -> `{ success: true }` (revoga sessoes e refresh tokens; dados financeiros ficam)
 
 Grupos e permissoes:
@@ -372,6 +376,6 @@ Regras:
 Erros:
 - `400` payload invalido; e-mail ja cadastrado; permissao fora do catalogo; protecoes acima.
 - `403` sem `access.manage`; `newWorkspaceName` ou `isAdmin` sem ser admin da plataforma.
-- `404` usuario ou grupo inexistente ou de outro workspace.
+- `404` usuario ou grupo inexistente, de outro workspace ou id invalido.
 - `409` grupo com membros ou grupo `isSystem` na exclusao.
 - `502` convite criado mas e-mail falhou (como hoje).
