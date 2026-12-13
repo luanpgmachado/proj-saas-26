@@ -7,6 +7,7 @@ import type { Transacao } from "../model/transacao";
 import { alternarPagoOptimista } from "../service/transacoes.service";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import { useCompetenciaMensal } from "../context/CompetenciaMensalContext";
+import { useAuth } from "../context/AuthContext";
 import { Search, Plus, Pencil, Trash2, Check } from "lucide-react";
 import { formatarData, hojeISO, plural } from "../lib/formato";
 import { Selo } from "../components/Selo";
@@ -29,6 +30,8 @@ type ChipStatus = "todos" | "pagos" | "pendentes" | "atrasados";
 
 export default function Transactions() {
   const { competenciaMensal } = useCompetenciaMensal();
+  const { pode } = useAuth();
+  const podeEditar = pode("transactions.write");
   const [transactions, setTransactions] = useState<Transacao[]>([]);
   const [categories, setCategories] = useState<Categoria[]>([]);
   const [methods, setMethods] = useState<MetodoPagamento[]>([]);
@@ -189,14 +192,16 @@ export default function Transactions() {
         titulo="Lançamentos"
         subtitulo="Gerencie suas receitas e despesas"
         acaoDireita={
-          <button
-            type="button"
-            onClick={abrirNovo}
-            className="btn btn-primario"
-          >
-            <Plus className="w-4 h-4" />
-            Novo Lançamento
-          </button>
+          podeEditar ? (
+            <button
+              type="button"
+              onClick={abrirNovo}
+              className="btn btn-primario"
+            >
+              <Plus className="w-4 h-4" />
+              Novo Lançamento
+            </button>
+          ) : null
         }
       />
 
@@ -296,12 +301,14 @@ export default function Transactions() {
         </div>
 
         <div className="flex items-center gap-2 justify-between lg:justify-end">
-          <Link
-            href="/categories"
-            className="text-sm font-medium text-primary hover:underline underline-offset-4"
-          >
-            Gerenciar categorias
-          </Link>
+          {pode("categories.read") ? (
+            <Link
+              href="/categories"
+              className="text-sm font-medium text-primary hover:underline underline-offset-4"
+            >
+              Gerenciar categorias
+            </Link>
+          ) : null}
           <button
             type="button"
             className="btn btn-secundario btn-sm"
@@ -351,7 +358,7 @@ export default function Transactions() {
                               type="checkbox"
                               className="h-5 w-5 accent-primary"
                               checked={!!t.isPaid}
-                              disabled={!!atualizandoPagoPorId[t.id]}
+                              disabled={!podeEditar || !!atualizandoPagoPorId[t.id]}
                               onChange={(e) => aoAlternarPago(t.id, e.target.checked)}
                               aria-label={`Marcar ${t.description} como pago`}
                             />
@@ -362,6 +369,7 @@ export default function Transactions() {
                         <span className="text-xs text-muted-foreground">Entrada</span>
                       )}
                     </div>
+                    {podeEditar ? (
                     <div className="flex items-center gap-1">
                       <button type="button" onClick={() => abrirEditar(t)} className="p-3 rounded-md hover:bg-secondary text-muted-foreground focus-ring" aria-label={`Editar ${t.description}`}>
                         <Pencil className="w-4 h-4" aria-hidden="true" />
@@ -370,6 +378,7 @@ export default function Transactions() {
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
+                    ) : null}
                   </div>
                   {erroPagoPorId[t.id] ? <p className="mt-1 text-[11px] text-destructive">{erroPagoPorId[t.id]}</p> : null}
                 </li>
@@ -450,7 +459,7 @@ export default function Transactions() {
                                 type="checkbox"
                                 className="h-4 w-4 accent-primary"
                                 checked={!!t.isPaid}
-                                disabled={!!atualizandoPagoPorId[t.id]}
+                                disabled={!podeEditar || !!atualizandoPagoPorId[t.id]}
                                 onChange={(e) => aoAlternarPago(t.id, e.target.checked)}
                                 aria-label={`Marcar ${t.description} como pago`}
                               />
@@ -465,6 +474,7 @@ export default function Transactions() {
                         ) : null}
                       </td>
                       <td className="px-5 py-3.5 text-right">
+                        {podeEditar ? (
                         <div className="flex items-center justify-end gap-1 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
                           {t.type === "exit" ? (
                             <button
@@ -496,6 +506,7 @@ export default function Transactions() {
                             <Trash2 className="w-4 h-4" aria-hidden="true" />
                           </button>
                         </div>
+                        ) : null}
                       </td>
                     </tr>
                   );

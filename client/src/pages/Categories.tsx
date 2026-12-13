@@ -1,6 +1,7 @@
 import Modal from "../components/Modal";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 import { corDaCategoria } from "../lib/cores";
 import { plural } from "../lib/formato";
 import { Selo } from "../components/Selo";
@@ -36,6 +37,8 @@ const parsearCentavosDeTexto = (valor: string) => {
 
 
 export default function Categories() {
+  const { pode } = useAuth();
+  const podeEditar = pode("categories.write");
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [contagemPorId, setContagemPorId] = useState<Record<number, number>>({});
   const [month] = useState(mesAtual);
@@ -146,14 +149,16 @@ export default function Categories() {
         titulo="Categorias"
         subtitulo="Organize seus lançamentos por tipo"
         acaoDireita={
-          <button
-            type="button"
-            className="btn btn-primario"
-            onClick={abrirNovo}
-          >
-            <Plus className="w-4 h-4" />
-            Nova Categoria
-          </button>
+          podeEditar ? (
+            <button
+              type="button"
+              className="btn btn-primario"
+              onClick={abrirNovo}
+            >
+              <Plus className="w-4 h-4" />
+              Nova Categoria
+            </button>
+          ) : null
         }
       />
 
@@ -190,6 +195,7 @@ export default function Categories() {
                   </div>
                 </div>
 
+                {podeEditar ? (
                 <div className="flex gap-0.5 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
                   <button
                     type="button"
@@ -208,6 +214,7 @@ export default function Categories() {
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
+                ) : null}
               </div>
 
               <div

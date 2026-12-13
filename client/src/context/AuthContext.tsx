@@ -1,14 +1,19 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, setUnauthorizedHandler } from "../lib/api";
-
-type Usuario = { id: number; email: string; name: string; isAdmin: boolean };
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { api, setUnauthorizedHandler, type UsuarioLogado } from "../lib/api";
 
 type ValorContexto = {
-  usuario: Usuario | null;
+  usuario: UsuarioLogado | null;
   carregando: boolean;
   entrar: (email: string, senha: string) => Promise<void>;
-  entrarComSessaoExistente: (usuario: Usuario) => void;
+  entrarComSessaoExistente: (usuario: UsuarioLogado) => void;
   sair: () => Promise<void>;
+  /** Por que a sessao caiu, quando a API disse (ex.: usuario bloqueado). O login mostra. */
+  motivoDaSaida: string | null;
+  /**
+   * O usuario tem a permissao? Vem de `permissions` do login ou de /api/auth/me (DEV-443).
+   * So decide o que mostrar: o backend e a barreira real.
+   */
+  pode: (permissao: string) => boolean;
 };
 
 const Contexto = createContext<ValorContexto | null>(null);
@@ -18,11 +23,15 @@ type Props = {
 };
 
 export function AuthProvider({ children }: Props) {
-  const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [usuario, setUsuario] = useState<UsuarioLogado | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const [motivoDaSaida, setMotivoDaSaida] = useState<string | null>(null);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => setUsuario(null));
+    setUnauthorizedHandler((motivo) => {
+      if (motivo) setMotivoDaSaida(motivo);
+      setUsuario(null);
+    });
 
     api
       .me()
@@ -35,10 +44,12 @@ export function AuthProvider({ children }: Props) {
 
   const entrar = async (email: string, senha: string) => {
     const usuarioLogado = await api.login(email, senha);
+    setMotivoDaSaida(null);
     setUsuario(usuarioLogado);
   };
 
-  const entrarComSessaoExistente = (usuarioLogado: Usuario) => {
+  const entrarComSessaoExistente = (usuarioLogado: UsuarioLogado) => {
+    setMotivoDaSaida(null);
     setUsuario(usuarioLogado);
   };
 
@@ -47,9 +58,14 @@ export function AuthProvider({ children }: Props) {
     setUsuario(null);
   };
 
+  const pode = useCallback(
+    (permissao: string) => Boolean(usuario?.permissions?.includes(permissao)),
+    [usuario],
+  );
+
   const valor = useMemo<ValorContexto>(
-    () => ({ usuario, carregando, entrar, entrarComSessaoExistente, sair }),
-    [usuario, carregando]
+    () => ({ usuario, carregando, entrar, entrarComSessaoExistente, sair, pode, motivoDaSaida }),
+    [usuario, carregando, pode, motivoDaSaida]
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

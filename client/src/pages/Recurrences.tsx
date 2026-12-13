@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import ModalConfirmacao from "../components/ModalConfirmacao";
 import { useCompetenciaMensal } from "../context/CompetenciaMensalContext";
+import { useAuth } from "../context/AuthContext";
 import { PlayCircle, Plus, Repeat } from "lucide-react";
 
 type Recurrence = {
@@ -46,6 +47,8 @@ const traduzirStatus = (status: string) => {
 
 export default function Recurrences() {
   const { competenciaMensal } = useCompetenciaMensal();
+  const { pode } = useAuth();
+  const podeEditar = pode("recurrences.write");
   const [recorrencias, setRecorrencias] = useState<Recurrence[]>([]);
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [metodos, setMetodos] = useState<PaymentMethod[]>([]);
@@ -75,7 +78,12 @@ export default function Recurrences() {
   }, []);
 
   const carregarDados = async () => {
-    const [recs, cats, mets] = await Promise.all([api.getRecurrences(), api.getCategories(), api.getPaymentMethods()]);
+    // Categorias e metodos so dao nome as colunas: sem permissao de ler, a tela segue sem eles.
+    const [recs, cats, mets] = await Promise.all([
+      api.getRecurrences(),
+      api.getCategories().catch(() => []),
+      api.getPaymentMethods().catch(() => []),
+    ]);
     setRecorrencias(recs);
     setCategorias(cats);
     setMetodos(mets);
@@ -251,6 +259,7 @@ export default function Recurrences() {
         titulo="Recorrências"
         subtitulo="Lançamentos automáticos mensais"
         acaoDireita={
+          podeEditar ? (
           <div className="flex gap-2">
             <button
               type="button"
@@ -270,6 +279,7 @@ export default function Recurrences() {
               Nova Recorrência
             </button>
           </div>
+          ) : null
         }
       />
 
@@ -480,6 +490,8 @@ export default function Recurrences() {
                 <span className={["inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium mr-1", rec.status === "active" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"].join(" ")}>
                   {traduzirStatus(rec.status)}
                 </span>
+                {podeEditar ? (
+                <>
                 <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-2.5 rounded-md focus-ring" onClick={() => abrirEdicao(rec)}>Editar</button>
                 {rec.status === "active" ? (
                   <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-2.5 rounded-md focus-ring" onClick={() => alterarStatus(rec.id, "paused")}>Pausar</button>
@@ -487,6 +499,8 @@ export default function Recurrences() {
                   <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-2.5 rounded-md focus-ring" onClick={() => alterarStatus(rec.id, "active")}>Reativar</button>
                 )}
                 <button type="button" className="text-xs font-medium text-destructive px-3 py-2.5 rounded-md focus-ring" onClick={() => setConfirmarDelecao(rec)}>Deletar</button>
+                </>
+                ) : null}
               </div>
             </li>
           ))}
@@ -536,6 +550,7 @@ export default function Recurrences() {
                     {formatarMoeda(rec.amountCents)}
                   </td>
                   <td className="px-5 py-3.5 text-right">
+                    {podeEditar ? (
                     <div className="flex items-center justify-end gap-2 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
                       <button
                         type="button"
@@ -589,6 +604,7 @@ export default function Recurrences() {
                         </button>
                       )}
                     </div>
+                    ) : null}
                   </td>
                 </tr>
               ))}

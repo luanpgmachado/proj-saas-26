@@ -1,8 +1,48 @@
 const API_BASE = "/api";
 
-let onUnauthorized: (() => void) | null = null;
+/** AuthUser do contrato (docs/canonicos/API_CONTRACT.md). */
+export type UsuarioLogado = {
+  id: number;
+  email: string;
+  name: string;
+  isAdmin: boolean;
+  status: "active" | "blocked";
+  workspace: { id: number; name: string } | null;
+  permissions: string[];
+};
 
-export function setUnauthorizedHandler(handler: (() => void) | null) {
+export type UsuarioAdmin = {
+  id: number;
+  email: string;
+  name: string;
+  isAdmin: boolean;
+  status: "active" | "blocked";
+  lastLoginAt: string | null;
+  role: "owner" | "member";
+  groupIds: number[];
+  createdAt: string;
+};
+
+export type ConvitePendente = { email: string; groupId: number | null; expiresAt: string; createdAt: string };
+
+export type GrupoDeAcesso = { id: number; name: string; isSystem: boolean; permissions: string[]; memberCount: number };
+
+export type EntradaAuditoria = {
+  id: number;
+  createdAt: string;
+  actor: { id: number; name: string | null } | null;
+  action: string;
+  targetType: "user" | "group" | "invite" | "workspace";
+  targetId: string | null;
+  metadata: Record<string, any> | null;
+};
+
+export const MENSAGEM_BLOQUEIO = "Acesso bloqueado. Fale com o administrador.";
+
+// `motivo` vem so quando a API explica a saida (usuario bloqueado); o login mostra o texto.
+let onUnauthorized: ((motivo?: string) => void) | null = null;
+
+export function setUnauthorizedHandler(handler: ((motivo?: string) => void) | null) {
   onUnauthorized = handler;
 }
 
@@ -26,7 +66,10 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
     const err = new Error(message) as any;
     err.status = res.status;
     err.body = text;
-    if (res.status === 401) {
+    // Sem sessao, ou usuario bloqueado no meio do uso: volta ao login.
+    if (res.status === 403 && message === MENSAGEM_BLOQUEIO) {
+      onUnauthorized?.(message);
+    } else if (res.status === 401) {
       onUnauthorized?.();
     }
     throw err;
@@ -36,20 +79,42 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 
 export const api = {
   login: (email: string, senha: string) =>
-    request<{ id: number; email: string; name: string; isAdmin: boolean }>("/auth/login", {
+    request<UsuarioLogado>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, senha }),
     }),
   logout: () => request<{ success: boolean }>("/auth/logout", { method: "POST" }),
-  me: () => request<{ id: number; email: string; name: string; isAdmin: boolean }>("/auth/me"),
-  createInvite: (email: string) => request<{ success: boolean }>("/admin/users/invite", { method: "POST", body: JSON.stringify({ email }) }),
-  getUsers: () => request<{ id: number; email: string; name: string; isAdmin: boolean }[]>("/admin/users"),
-  updateUser: (id: number, data: { name?: string; isAdmin?: boolean }) =>
-    request<{ id: number; email: string; name: string; isAdmin: boolean }>(`/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  me: () => request<UsuarioLogado>("/auth/me"),
+  // Acessos (somente access.manage)
+  createInvite: (data: { email: string; groupId?: number; newWorkspaceName?: string }) =>
+    request<{ success: boolean }>("/admin/users/invite", { method: "POST", body: JSON.stringify(data) }),
+  getUsers: () => request<UsuarioAdmin[]>("/admin/users"),
+  getInvites: () => request<ConvitePendente[]>("/admin/invites"),
+  updateUser: (
+    id: number,
+    data: { name?: string; email?: string; groupIds?: number[]; role?: "owner" | "member"; isAdmin?: boolean },
+  ) => request<UsuarioAdmin>(`/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  blockUser: (id: number) => request<UsuarioAdmin>(`/admin/users/${id}/block`, { method: "POST" }),
+  unblockUser: (id: number) => request<UsuarioAdmin>(`/admin/users/${id}/unblock`, { method: "POST" }),
+  sendPasswordReset: (id: number) => request<{ success: boolean }>(`/admin/users/${id}/reset-password`, { method: "POST" }),
   deleteUser: (id: number) => request<{ success: boolean }>(`/admin/users/${id}`, { method: "DELETE" }),
-  getInvite: (token: string) => request<{ email: string }>(`/auth/invites/${token}`),
+  getPermissionCatalog: () => request<string[]>("/admin/permissions"),
+  getGroups: () => request<GrupoDeAcesso[]>("/admin/groups"),
+  createGroup: (data: { name: string; permissions: string[] }) =>
+    request<GrupoDeAcesso>("/admin/groups", { method: "POST", body: JSON.stringify(data) }),
+  updateGroup: (id: number, data: { name?: string; permissions?: string[] }) =>
+    request<GrupoDeAcesso>(`/admin/groups/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteGroup: (id: number) => request<{ success: boolean }>(`/admin/groups/${id}`, { method: "DELETE" }),
+  getAudit: (params: { limit?: number; before?: number } = {}) => {
+    const query = new URLSearchParams();
+    if (params.limit) query.set("limit", String(params.limit));
+    if (params.before) query.set("before", String(params.before));
+    const qs = query.toString();
+    return request<EntradaAuditoria[]>(`/admin/audit${qs ? `?${qs}` : ""}`);
+  },
+  getInvite: (token: string) => request<{ email: string; workspaceName: string }>(`/auth/invites/${token}`),
   redeemInvite: (token: string, name: string, senha: string) =>
-    request<{ id: number; email: string; name: string; isAdmin: boolean }>(`/auth/invites/${token}/redeem`, {
+    request<UsuarioLogado>(`/auth/invites/${token}/redeem`, {
       method: "POST",
       body: JSON.stringify({ name, senha }),
     }),

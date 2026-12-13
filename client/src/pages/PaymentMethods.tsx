@@ -1,6 +1,7 @@
 import Modal from "../components/Modal";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 import ModalConfirmacao from "../components/ModalConfirmacao";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import {
@@ -57,6 +58,8 @@ const iconeMetodo = (m: PaymentMethod) => {
 };
 
 export default function PaymentMethods() {
+  const { pode } = useAuth();
+  const podeEditar = pode("payment_methods.write");
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [modalAberto, setModalAberto] = useState(false);
   const [editando, setEditando] = useState<PaymentMethod | null>(null);
@@ -141,14 +144,16 @@ export default function PaymentMethods() {
         titulo="Métodos de Pagamento"
         subtitulo="Gerencie seus cartões e contas"
         acaoDireita={
-          <button
-            type="button"
-            className="btn btn-primario"
-            onClick={abrirNovo}
-          >
-            <Plus className="w-4 h-4" />
-            Novo Método
-          </button>
+          podeEditar ? (
+            <button
+              type="button"
+              className="btn btn-primario"
+              onClick={abrirNovo}
+            >
+              <Plus className="w-4 h-4" />
+              Novo Método
+            </button>
+          ) : null
         }
       />
 
@@ -167,6 +172,7 @@ export default function PaymentMethods() {
                 className="relative surface-card p-5 overflow-hidden group border-l-4 border-primary"
                 style={{ aspectRatio: "1.58 / 1" }}
               >
+                {podeEditar ? (
                 <div className="absolute top-3 right-3 z-10 flex gap-1 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 transition-smooth">
                   <button
                     type="button"
@@ -185,6 +191,7 @@ export default function PaymentMethods() {
                     <Trash2 className="w-3 h-3" />
                   </button>
                 </div>
+                ) : null}
 
                 <div className="flex flex-col justify-between h-full">
                   <div>
@@ -230,6 +237,7 @@ export default function PaymentMethods() {
                       <p className="text-xs text-muted-foreground truncate">{rotuloTipo(method.type)}</p>
                     </div>
                   </div>
+                  {podeEditar ? (
                   <div className="flex gap-1 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
                     <button
                       type="button"
@@ -248,6 +256,7 @@ export default function PaymentMethods() {
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
+                  ) : null}
                 </div>
               );
             })}

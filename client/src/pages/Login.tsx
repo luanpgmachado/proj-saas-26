@@ -4,10 +4,11 @@ import { Logo } from "../components/Logo";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
-  const { entrar } = useAuth();
+  const { entrar, motivoDaSaida } = useAuth();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
+  // Se a sessao caiu por bloqueio, o login abre ja com o aviso da API (UX_BLUEPRINT).
+  const [erro, setErro] = useState<string | null>(motivoDaSaida);
   const [enviando, setEnviando] = useState(false);
 
   const aoSubmeter = async (event: FormEvent) => {

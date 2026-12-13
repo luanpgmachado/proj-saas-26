@@ -6,6 +6,7 @@ import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import { CartaoMetrica } from "../components/CartaoMetrica";
 import ModalLancamento, { type DadosLancamento } from "../components/ModalLancamento";
 import { useCompetenciaMensal } from "../context/CompetenciaMensalContext";
+import { useAuth } from "../context/AuthContext";
 import {
   TrendingUp,
   TrendingDown,
@@ -54,6 +55,7 @@ type Categoria = { id: number; name: string };
 
 export default function Dashboard() {
   const { competenciaMensal } = useCompetenciaMensal();
+  const { pode } = useAuth();
   const [summary, setSummary] = useState<ResumoMes>({
     entriesCents: 0,
     exitsCents: 0,
@@ -150,6 +152,7 @@ export default function Dashboard() {
   };
 
   const faltaPagarCents = Math.max(summary.exitsCents - summary.paidExitsCents, 0);
+  const podeEditarLancamentos = pode("transactions.write");
 
   return (
     <div>
@@ -157,13 +160,15 @@ export default function Dashboard() {
         titulo="Dashboard"
         subtitulo="Visão geral das suas finanças"
         acaoDireita={
-          <button
-            type="button"
-            className="btn btn-primario"
-            onClick={abrirModalNovo}
-          >
-            + Novo Lançamento
-          </button>
+          podeEditarLancamentos ? (
+            <button
+              type="button"
+              className="btn btn-primario"
+              onClick={abrirModalNovo}
+            >
+              + Novo Lançamento
+            </button>
+          ) : null
         }
       />
 

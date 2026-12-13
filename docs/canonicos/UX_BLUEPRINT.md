@@ -75,6 +75,8 @@
 ## Comportamento por permissao (v2.0.0)
 - Frontend usa `permissions` de `/api/auth/me` (ou do login) para decidir o que mostrar; backend continua sendo a barreira real.
 - Item de menu aparece so com a permissao `.read` do recurso da tela; Dashboard e Panorama Anual exigem `transactions.read`.
+  - Investimentos / Reserva abre com `reserve.read` ou `investments.read`; cada bloco da tela so aparece com a permissao dele.
+  - Mapa rota -> permissao em `client/src/lib/permissoes-ui.ts` (`PERMISSOES_DA_ROTA`).
 - Sem `.write` do recurso: botoes de criar ("+ Novo ..."), editar, excluir, pausar, marcar pago e "Gerar Mês" nao aparecem; dados seguem visiveis.
 - Rota aberta sem permissao (link direto): estado vazio com texto "Você não tem acesso a esta tela." e link para o Dashboard; sem redirecionamento silencioso.
 - `403` em acao: mensagem inline "Você não tem permissão para esta ação." (`role="alert"`), sem modal.

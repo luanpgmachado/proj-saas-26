@@ -2,6 +2,7 @@ import { formatarData } from "../lib/formato";
 import Modal from "../components/Modal";
 import { useState, useEffect } from "react";
 import { api } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 import ModalConfirmacao from "../components/ModalConfirmacao";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import { Plus, X } from "lucide-react";
@@ -25,6 +26,8 @@ type Contribution = {
 };
 
 export default function Goals() {
+  const { pode } = useAuth();
+  const podeEditar = pode("goals.write");
   const [goals, setGoals] = useState<Goal[]>([]);
   const [contributions, setContributions] = useState<Record<number, Contribution[]>>({});
   const [expandedGoal, setExpandedGoal] = useState<number | null>(null);
@@ -158,14 +161,16 @@ export default function Goals() {
         titulo="Metas Financeiras"
         subtitulo="Acompanhe progresso e aportes"
         acaoDireita={
-          <button
-            type="button"
-            className="btn btn-primario"
-            onClick={abrirNovaMeta}
-          >
-            <Plus className="w-4 h-4" />
-            Nova Meta
-          </button>
+          podeEditar ? (
+            <button
+              type="button"
+              className="btn btn-primario"
+              onClick={abrirNovaMeta}
+            >
+              <Plus className="w-4 h-4" />
+              Nova Meta
+            </button>
+          ) : null
         }
       />
 
@@ -182,6 +187,7 @@ export default function Goals() {
                     {formatCurrency(goal.currentCents)} de {formatCurrency(goal.targetCents)}
                   </p>
                 </div>
+                {podeEditar ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -198,6 +204,7 @@ export default function Goals() {
                     Excluir
                   </button>
                 </div>
+                ) : null}
               </div>
 
               <div className="mt-4">
@@ -219,13 +226,15 @@ export default function Goals() {
                     >
                       {expandedGoal === goal.id ? "Ocultar Aportes" : "Ver Aportes"}
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-primario btn-sm"
-                      onClick={() => abrirAporte(goal.id)}
-                    >
-                      + Aporte
-                    </button>
+                    {podeEditar ? (
+                      <button
+                        type="button"
+                        className="btn btn-primario btn-sm"
+                        onClick={() => abrirAporte(goal.id)}
+                      >
+                        + Aporte
+                      </button>
+                    ) : null}
                   </div>
                 </div>
 
@@ -258,13 +267,15 @@ export default function Goals() {
                                 <td className="px-4 py-2.5 text-muted-foreground tabular-nums">{formatarData(c.date)}</td>
                                 <td className="px-4 py-2.5 text-right tabular-nums font-medium">{formatCurrency(c.amountCents)}</td>
                                 <td className="px-4 py-2.5 text-right">
-                                  <button
-                                    type="button"
-                                    className="text-sm font-medium text-destructive hover:underline underline-offset-4"
-                                    onClick={() => setConfirmarExclusaoAporte(c.id)}
-                                  >
-                                    Excluir
-                                  </button>
+                                  {podeEditar ? (
+                                    <button
+                                      type="button"
+                                      className="text-sm font-medium text-destructive hover:underline underline-offset-4"
+                                      onClick={() => setConfirmarExclusaoAporte(c.id)}
+                                    >
+                                      Excluir
+                                    </button>
+                                  ) : null}
                                 </td>
                               </tr>
                             ))}
