@@ -201,7 +201,7 @@ export default function Transactions() {
       />
 
       <div className="surface-card-sm p-3 mb-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {chips.map((c) => (
             <button
               key={c.value}
@@ -316,7 +316,86 @@ export default function Transactions() {
         {listaFiltrada.length === 0 ? (
           <div className="p-6 text-sm text-muted-foreground">Nenhum lançamento encontrado.</div>
         ) : (
-          <div className="overflow-x-auto relative">
+          <>
+          {/* Celular (< 768px): lista em cartões, sem tabela larga (DEV-448). */}
+          <ul className="md:hidden divide-y divide-border" aria-label="Lançamentos do mês">
+            {listaFiltrada.map((t) => {
+              const pago = t.type === "exit" && !!t.isPaid;
+              const atrasado = t.type === "exit" && !t.isPaid && String(t.date) < hojeISO();
+              const categoria = t.categoryId ? nomeCategoriaPorId.get(t.categoryId) ?? "Sem categoria" : "Sem categoria";
+              const metodo = t.paymentMethodId ? nomeMetodoPorId.get(t.paymentMethodId) : null;
+              return (
+                <li key={t.id} className={["px-4 py-3", !pago && atrasado ? "bg-destructive/5" : ""].join(" ")}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium [overflow-wrap:anywhere]">{t.description}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 [overflow-wrap:anywhere]">
+                        {formatarData(t.date)} · {categoria}
+                        {metodo ? ` · ${metodo}` : ""}
+                      </p>
+                    </div>
+                    <p
+                      className={[
+                        "text-sm font-semibold tabular-nums whitespace-nowrap shrink-0",
+                        t.type === "entry" ? "text-success" : "text-destructive",
+                      ].join(" ")}
+                    >
+                      {t.type === "entry" ? "+" : "-"} {formatCurrency(t.amountCents)}
+                    </p>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {t.type === "exit" ? (
+                          <label className="inline-flex items-center gap-2 h-10 text-xs text-muted-foreground cursor-pointer">
+                            <input
+                              type="checkbox"
+                              className="h-5 w-5 accent-primary"
+                              checked={!!t.isPaid}
+                              disabled={!!atualizandoPagoPorId[t.id]}
+                              onChange={(e) => aoAlternarPago(t.id, e.target.checked)}
+                              aria-label={`Marcar ${t.description} como pago`}
+                            />
+                            {pago ? (
+                              <Selo tom="sucesso">Pago</Selo>
+                            ) : atrasado ? (
+                              <Selo tom="perigo">Atrasado</Selo>
+                            ) : (
+                              <Selo tom="alerta">Pendente</Selo>
+                            )}
+                          </label>
+                      ) : (
+                        <Selo tom="neutro">Entrada</Selo>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => abrirEditar(t)}
+                        className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-secondary text-muted-foreground transition-smooth focus-ring"
+                        aria-label={`Editar ${t.description}`}
+                      >
+                        <Pencil className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmarExclusao(t.id)}
+                        className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-smooth focus-ring"
+                        aria-label={`Excluir ${t.description}`}
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                  {erroPagoPorId[t.id] ? (
+                    <p className="mt-1 text-[11px] leading-tight text-destructive">{erroPagoPorId[t.id]}</p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* Tablet e desktop: tabela completa. */}
+          <div className="hidden md:block overflow-x-auto relative">
             <table className="w-full text-sm">
               <caption className="sr-only">Lançamentos do mês</caption>
               <thead>
@@ -443,6 +522,7 @@ export default function Transactions() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

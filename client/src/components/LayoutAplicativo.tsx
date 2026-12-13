@@ -3,6 +3,10 @@ import { useLocation } from "wouter";
 import { Menu } from "lucide-react";
 import { Logo } from "./Logo";
 import { BarraLateral } from "./BarraLateral";
+import { SeletorCompetenciaCompacto } from "./SeletorCompetenciaMensal";
+
+// Telas controladas pela competência mensal (UX_BLUEPRINT): no celular o seletor vai para a barra do topo.
+const ROTAS_COM_COMPETENCIA = new Set(["/", "/transactions", "/recurrences"]);
 
 type Props = {
   children: ReactNode;
@@ -89,10 +93,15 @@ export function LayoutAplicativo({ children }: Props) {
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
-            <div className="flex items-center gap-2">
-              <Logo className="w-7 h-7" />
-              <span className="font-semibold text-sm tracking-tight">Finança Familiar</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <Logo className="w-7 h-7 shrink-0" />
+              <span className="font-semibold text-sm tracking-tight truncate">Finança Familiar</span>
             </div>
+            {ROTAS_COM_COMPETENCIA.has(location) ? (
+              <div className="ml-auto">
+                <SeletorCompetenciaCompacto />
+              </div>
+            ) : null}
           </div>
         </div>
         <div id="conteudo" tabIndex={-1} className="max-w-6xl mx-auto px-4 sm:px-6 pb-safe-12 outline-none">

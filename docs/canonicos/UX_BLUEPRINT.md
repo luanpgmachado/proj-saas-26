@@ -3,6 +3,7 @@
 ## Diretrizes gerais
 - Desktop-first, com suporte a mobile (390px) em todas as telas (decisao 2026-12-12).
 - Abaixo de 768px: sidebar vira gaveta (botao de menu no topo, fecha com Esc e ao navegar); tabelas rolam horizontalmente dentro do proprio cartao ou viram lista; sem overflow horizontal na pagina.
+- Abaixo de 768px (DEV-448): Lançamentos e Panorama Anual viram lista em cartões (sem tabela larga); a barra do topo mostra o seletor compacto de competência em Dashboard, Lançamentos e Recorrências; campos de formulário usam fonte de 16px (o iOS amplia a página ao focar campo menor, e no app instalado a tela fica ampliada); modais cabem dentro da área segura.
 - Grid fixo.
 - Hierarquia visual orientada a leitura de numeros.
 - Sem animacoes e sem modais, exceto se explicitado. Motion permitido: transicao curta de cor/opacidade; sem translate/elevacao em hover; `prefers-reduced-motion` desliga transicoes.
@@ -36,7 +37,7 @@
     - Sem animacao obrigatoria; transicao suave simples aceitavel.
   - Link acessibilidade "Pular para o conteudo" obrigatorio: primeiro elemento focavel da pagina (antes da sidebar).
 - Menu lateral inclui **seletor global de competência mensal (YYYY-MM)**:
-  - Visivel na sidebar — usuario sempre sabe mês ativo.
+  - Visivel na sidebar — usuario sempre sabe mês ativo. No celular (gaveta), aparece tambem na barra do topo das telas que ele controla.
   - Controla: **Visão do Mês (Dashboard)**, **Lançamentos**, **Recorrências**.
   - **Nao** controla **Panorama Anual** — independente, usa filtro proprio de ano.
 
