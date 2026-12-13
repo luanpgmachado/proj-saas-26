@@ -9,6 +9,7 @@ Sem tutoriais longos. Se precisar, crie em `docs/TUTORIALS/`.
 - `docs/USAGE.md` — subir ambiente, executar tarefas locais.
 - `docs/USAGE_REPORTING.md` - consultar PostgreSQL de producao com usuario read-only para relatorios.
 - `docs/canonicos/RUNBOOK.md` — ordem operacional e fluxo.
+- `docs/MIGRACAO_V2_PRODUCAO.md` — backup, ensaio, execucao e rollback da migracao v2.0.0 em producao.
 
 ## Referencia (contratos e especificacao)
 - `docs/canonicos/API_CONTRACT.md` — contratos e endpoints.

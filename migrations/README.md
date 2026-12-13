@@ -7,6 +7,7 @@ producao (ver `docs/canonicos/RUNBOOK.md`).
 ## Convencao
 - Nome: `NNNN_descricao.sql` (ex: `0001_multiusuario_workspaces.sql`). Aplicar em ordem crescente.
 - Cada arquivo roda numa transacao unica (`BEGIN`/`COMMIT`) e e idempotente: rodar de novo nao altera nada.
+- Toda migracao nova tambem precisa ser idempotente: a janela reaplica a pasta inteira em ordem (`scripts/db/aplicar_migracoes.sh`), entao as ja aplicadas rodam de novo. E deve trazer o script de volta em `rollback/` (plano B do rollback).
 - Nomes de constraints e indices seguem o padrao do Drizzle, para `shared/schema.ts` e banco migrado ficarem iguais (`drizzle-kit push` sobre o banco migrado responde "No changes detected").
 
 ## Arquivos
@@ -26,4 +27,21 @@ psql "$DATABASE_URL" -f scripts/db/contagem_linhas.sql        # depois: deve bat
 psql "$DATABASE_URL" -f scripts/db/verificar_0001.sql         # toda linha "problemas" = 0
 ```
 
-Em producao: so o Luan executa, depois de backup e ensaio em copia (DEV-439), na janela da DEV-442.
+Aplicar todas as migracoes da pasta, em ordem, parando no primeiro erro (e o que a janela de producao usa, dentro do container do Postgres; exige `CONFIRMO_BANCO` com o nome do banco):
+```bash
+CONFIRMO_BANCO=<banco> sh scripts/db/aplicar_migracoes.sh migrations            # usa PGUSER/PGDATABASE ou POSTGRES_USER/POSTGRES_DB
+sh scripts/db/aplicar_migracoes.sh migrations --listar                             # so mostra a ordem
+```
+
+Ensaio completo numa copia (contagem antes, todos os `NNNN_*.sql` em ordem, reaplicacao, contagem depois e verificacoes) num comando: `scripts/db/ensaio/ensaio_migracao.sh` (so aceita banco local).
+
+## Rollback (`rollback/`)
+| Arquivo | Desfaz |
+|---|---|
+| `rollback/0003_audit_log_down.sql` | `0003` (remove `audit_log`; a trilha de auditoria se perde) |
+| `rollback/0002_refresh_tokens_down.sql` | `0002` (remove `refresh_tokens`) |
+| `rollback/0001_multiusuario_workspaces_down.sql` | `0001`, mantendo lancamentos novos; recusa se houver mais de um workspace ou usuario bloqueado |
+
+Rodar na ordem inversa (0003, depois 0002, depois 0001). O rollback padrao e restaurar o backup; os scripts de volta sao o plano B e exigem aprovacao do Luan na hora (fora da excecao do RUNBOOK).
+
+Em producao: so o Luan executa, depois de backup e ensaio em copia (DEV-439), na janela da DEV-442. Passo a passo completo, com backup e rollback: `docs/MIGRACAO_V2_PRODUCAO.md`.
