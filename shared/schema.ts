@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, integer, date, text, boolean, timestamp, index, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, integer, date, text, boolean, timestamp, index, jsonb, unique } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
 // Workspace = um "lar". Dono de todos os dados financeiros (v2.0.0, DEV-435).
@@ -121,6 +121,32 @@ export const workspaceMembers = pgTable("workspace_members", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (t) => [index("workspace_members_workspace_id_idx").on(t.workspaceId)]);
 
+// DEV-443: grupos de acesso por workspace. O usuario recebe permissoes so pelos grupos
+// a que pertence (catalogo em shared/permissoes.ts). Grupos iniciais tem isSystem = true.
+export const accessGroups = pgTable("access_groups", {
+  id: serial("id").primaryKey(),
+  workspaceId: integer("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 100 }).notNull(),
+  isSystem: boolean("is_system").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [unique("access_groups_workspace_id_name_unique").on(t.workspaceId, t.name)]);
+
+export const accessGroupPermissions = pgTable("access_group_permissions", {
+  id: serial("id").primaryKey(),
+  groupId: integer("group_id").notNull().references(() => accessGroups.id, { onDelete: "cascade" }),
+  permission: varchar("permission", { length: 50 }).notNull(),
+}, (t) => [unique("access_group_permissions_group_id_permission_unique").on(t.groupId, t.permission)]);
+
+// Vinculo usuario <-> grupo. Grupo e usuario sao do mesmo workspace (garantido na aplicacao).
+export const userAccessGroups = pgTable("user_access_groups", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  groupId: integer("group_id").notNull().references(() => accessGroups.id, { onDelete: "cascade" }),
+}, (t) => [
+  unique("user_access_groups_user_id_group_id_unique").on(t.userId, t.groupId),
+  index("user_access_groups_group_id_idx").on(t.groupId),
+]);
+
 export const tokens = pgTable("tokens", {
   id: serial("id").primaryKey(),
   email: varchar("email", { length: 255 }).notNull(),
@@ -128,6 +154,11 @@ export const tokens = pgTable("tokens", {
   type: varchar("type", { length: 20 }).notNull(),
   userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
   createdByUserId: integer("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  // DEV-443, so em convites: workspace e grupo de destino. workspaceId nulo com
+  // workspaceName preenchido = convite para criar workspace novo (so admin da plataforma).
+  workspaceId: integer("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+  groupId: integer("group_id").references(() => accessGroups.id, { onDelete: "set null" }),
+  workspaceName: varchar("workspace_name", { length: 255 }),
   expiresAt: timestamp("expires_at").notNull(),
   usedAt: timestamp("used_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -280,5 +311,7 @@ export type InsertAuditLogEntry = typeof auditLog.$inferInsert;
 export type InsertToken = typeof tokens.$inferInsert;
 export type RefreshToken = typeof refreshTokens.$inferSelect;
 export type InsertRefreshToken = typeof refreshTokens.$inferInsert;
+export type AccessGroup = typeof accessGroups.$inferSelect;
+export type InsertAccessGroup = typeof accessGroups.$inferInsert;
 export type UserStatus = "active" | "blocked";
 export type WorkspaceRole = "owner" | "member";

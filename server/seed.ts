@@ -1,5 +1,6 @@
 import { db, pool } from "./db";
 import { categories, paymentMethods, transactions, workspaces } from "@shared/schema";
+import { criarGruposIniciais } from "./storage";
 
 async function seed() {
   console.log("Iniciando seed do banco de dados...");
@@ -25,6 +26,8 @@ async function seed() {
     console.log(`Criado workspace ${workspace.name}`);
   }
   const workspaceId = workspace.id;
+  // Grupos de acesso iniciais (Administrador, Membro, Leitor), DEV-443.
+  await criarGruposIniciais(tx, workspaceId);
 
   const createdCategories = await tx.insert(categories).values([
     { workspaceId, name: "Salário", kind: "income", monthlyBudgetCents: null },

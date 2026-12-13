@@ -1,8 +1,8 @@
 // Governanca de acessos pelo admin (DEV-445). Contrato: docs/canonicos/API_CONTRACT.md,
 // secoes "Acessos (somente access.manage)" e "Sessao web".
 //
-// - Cada acao exige access.manage (ponte ate a DEV-443: admin da plataforma), atua so no
-//   workspace de quem chama e gera linha no audit_log.
+// - Cada acao exige access.manage (grupo Administrador, DEV-443), atua so no workspace de
+//   quem chama e gera linha no audit_log.
 // - Bloquear derruba a sessao web, revoga os refresh tokens e o access token ainda valido
 //   deixa de servir na requisicao seguinte.
 // - Nenhum e-mail real: server/email.ts e substituido por funcoes falsas.
@@ -294,10 +294,10 @@ describe("convite", () => {
     expect(linhas[0]).toMatchObject({ action: "user.invited", targetType: "invite", metadata: { email: "nova@teste.local" } });
   });
 
-  it("e-mail já cadastrado ou workspace novo respondem 400", async () => {
+  it("e-mail já cadastrado ou nome de workspace novo vazio respondem 400", async () => {
     expect((await admin.post("/api/admin/users/invite").send({ email: cenario.usuarioB.email })).status).toBe(400);
     expect(
-      (await admin.post("/api/admin/users/invite").send({ email: "nova@teste.local", newWorkspaceName: "Casa C" })).status,
+      (await admin.post("/api/admin/users/invite").send({ email: "nova@teste.local", newWorkspaceName: "  " })).status,
     ).toBe(400);
     expect(email.sendInviteEmail).not.toHaveBeenCalled();
     expect(await db.select().from(tokens)).toHaveLength(0);

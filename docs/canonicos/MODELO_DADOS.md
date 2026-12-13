@@ -306,14 +306,14 @@ erDiagram
 
 ## Migracao multiusuario (v2.0.0)
 - SQL versionado no repositorio, nunca `db:push` em producao (ver RUNBOOK, excecao aprovada em 2026-12-12).
-- Ordem: criar tabelas novas; criar workspace "Familia"; vincular todos os usuarios atuais (owner = quem tem `isAdmin`); criar os grupos iniciais; usuarios com `isAdmin = true` no grupo Administrador e os demais no grupo Membro (acesso financeiro atual preservado); preencher `workspaceId` em todas as linhas financeiras e nos convites pendentes (`tokens` tipo `invite`, grupo Membro); so entao aplicar `NOT NULL` e FKs.
+- Ordem: criar tabelas novas; criar workspace "Familia"; vincular todos os usuarios atuais (owner = quem tem `isAdmin`); criar os grupos iniciais; usuarios com `isAdmin = true` ou `owner` no grupo Administrador e os demais no grupo Membro (acesso financeiro atual preservado); preencher `workspaceId` em todas as linhas financeiras e nos convites pendentes (`tokens` tipo `invite`, grupo Membro); so entao aplicar `NOT NULL` e FKs.
 - Aceite: contagem de linhas por tabela igual antes e depois; nenhuma linha financeira com `workspaceId` nulo.
 - Arquivos (pasta `migrations/`, ver `migrations/README.md`), na ordem:
   - `0001_multiusuario_workspaces.sql` (DEV-435): tabelas `workspaces` e `workspace_members`, `users.status`/`lastLoginAt`, workspace "Familia", vinculo de todos os usuarios atuais, `workspaceId` NOT NULL + FK + indice nas 7 tabelas financeiras. Se nenhum usuario tiver `isAdmin`, o mais antigo vira `owner`.
   - `0002_refresh_tokens.sql` (DEV-436): tabela `refresh_tokens` com indices; nao toca dados existentes.
   - `0003_audit_log.sql` (DEV-445): tabela `audit_log` com indice em `workspace_id`; FKs com `set null`; nao toca dados existentes. Precisa da 0001 (tabela `workspaces`).
-  - Grupos iniciais, vinculo aos grupos e `workspaceId`/`groupId` nos convites pendentes ficam no script da DEV-443 (depende das tabelas de grupos; numero seguinte na ordem de merge).
-- Verificacao: `scripts/db/contagem_linhas.sql` (antes e depois) e `scripts/db/verificar_0001.sql`.
+  - `0004_grupos_de_acesso.sql` (DEV-443): tabelas `access_groups`, `access_group_permissions` e `user_access_groups`; colunas `workspace_id`, `group_id` e `workspace_name` em `tokens`; grupos iniciais em todo workspace; cada membro sem grupo entra no Administrador (se `owner` ou `isAdmin`) ou no Membro; convites pendentes ganham o workspace de quem convidou e o grupo Membro. Nao altera nem apaga dados. Precisa da 0001. O codigo anterior a DEV-443 funciona com o banco ja migrado; o codigo da DEV-443 nao funciona sem ela.
+- Verificacao: `scripts/db/contagem_linhas.sql` (antes e depois), `scripts/db/verificar_0001.sql` e `scripts/db/verificar_0004.sql`.
 
 ## Migracao incremental (dados)
 - Manter installmentGroupId, installmentIndex, installmentTotal como legado.

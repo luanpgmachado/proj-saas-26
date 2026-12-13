@@ -16,8 +16,7 @@ producao (ver `docs/canonicos/RUNBOOK.md`).
 | `0001_multiusuario_workspaces.sql` | DEV-435 | `workspaces`, `workspace_members`, `users.status`, `users.last_login_at`, `workspace_id` NOT NULL nas 7 tabelas financeiras; tudo no workspace "Família" |
 | `0002_refresh_tokens.sql` | DEV-436 | `refresh_tokens` (login por token do PWA/app), indices em `user_id` e `family_id`; nao toca dados existentes |
 | `0003_audit_log.sql` | DEV-445 | `audit_log` (trilha de auditoria de acessos), indice em `workspace_id`; nao toca dados existentes; volta em `rollback/0003_audit_log_down.sql` |
-
-Proxima da release (numerar na ordem de merge): grupos de acesso e colunas novas em `tokens` (DEV-443).
+| `0004_grupos_de_acesso.sql` | DEV-443 | `access_groups`, `access_group_permissions`, `user_access_groups`, colunas `workspace_id`/`group_id`/`workspace_name` em `tokens`; grupos iniciais (Administrador, Membro, Leitor) em todo workspace; membro sem grupo vai para o Administrador (`owner` ou `isAdmin`) ou o Membro; convites pendentes ganham workspace e grupo Membro. Conferencia: `scripts/db/verificar_0004.sql`. Volta em `rollback/0004_grupos_de_acesso_down.sql`. Aplicar antes de subir o codigo da DEV-443 (o codigo anterior funciona com ela aplicada) |
 
 ## Como aplicar (local ou copia descartavel)
 ```bash
@@ -38,10 +37,11 @@ Ensaio completo numa copia (contagem antes, todos os `NNNN_*.sql` em ordem, reap
 ## Rollback (`rollback/`)
 | Arquivo | Desfaz |
 |---|---|
+| `rollback/0004_grupos_de_acesso_down.sql` | `0004` (remove grupos, permissoes, vinculos e as colunas novas de `tokens`) |
 | `rollback/0003_audit_log_down.sql` | `0003` (remove `audit_log`; a trilha de auditoria se perde) |
 | `rollback/0002_refresh_tokens_down.sql` | `0002` (remove `refresh_tokens`) |
 | `rollback/0001_multiusuario_workspaces_down.sql` | `0001`, mantendo lancamentos novos; recusa se houver mais de um workspace ou usuario bloqueado |
 
-Rodar na ordem inversa (0003, depois 0002, depois 0001). O rollback padrao e restaurar o backup; os scripts de volta sao o plano B e exigem aprovacao do Luan na hora (fora da excecao do RUNBOOK).
+Rodar na ordem inversa (0004, 0003, 0002, depois 0001). O rollback padrao e restaurar o backup; os scripts de volta sao o plano B e exigem aprovacao do Luan na hora (fora da excecao do RUNBOOK).
 
 Em producao: so o Luan executa, depois de backup e ensaio em copia (DEV-439), na janela da DEV-442. Passo a passo completo, com backup e rollback: `docs/MIGRACAO_V2_PRODUCAO.md`.
