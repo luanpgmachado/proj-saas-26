@@ -2,6 +2,7 @@ import { formatarData } from "../lib/formato";
 import Modal from "../components/Modal";
 import { useState, useEffect } from "react";
 import { api } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 import ModalConfirmacao from "../components/ModalConfirmacao";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import { Plus, X } from "lucide-react";
@@ -28,6 +29,11 @@ type Contribution = {
 };
 
 export default function Investments() {
+  const { pode } = useAuth();
+  const podeLerReserva = pode("reserve.read");
+  const podeEditarReserva = pode("reserve.write");
+  const podeLerInvestimentos = pode("investments.read");
+  const podeEditarInvestimentos = pode("investments.write");
   const [reserve, setReserve] = useState<Reserve | null>(null);
   const [reserveContributions, setReserveContributions] = useState<Contribution[]>([]);
   const [showReserveContribs, setShowReserveContribs] = useState(false);
@@ -57,8 +63,8 @@ export default function Investments() {
   const [excluindo, setExcluindo] = useState(false);
 
   const carregarDados = () => {
-    api.getReserve().then(setReserve).catch(() => setReserve(null));
-    api.getInvestments().then(setInvestments).catch(console.error);
+    if (podeLerReserva) api.getReserve().then(setReserve).catch(() => setReserve(null));
+    if (podeLerInvestimentos) api.getInvestments().then(setInvestments).catch(console.error);
   };
 
   useEffect(() => {
@@ -265,18 +271,21 @@ export default function Investments() {
         titulo="Investimentos / Reserva"
         subtitulo="Acompanhe sua reserva e contas de investimento"
         acaoDireita={
-          <button
-            type="button"
-            className="btn btn-primario"
-            onClick={abrirNovoInvestimento}
-          >
-            <Plus className="w-4 h-4" />
-            Novo Investimento
-          </button>
+          podeEditarInvestimentos ? (
+            <button
+              type="button"
+              className="btn btn-primario"
+              onClick={abrirNovoInvestimento}
+            >
+              <Plus className="w-4 h-4" />
+              Novo Investimento
+            </button>
+          ) : null
         }
       />
 
       <div className="space-y-4">
+        {podeLerReserva ? (
         <div className="surface-card p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -286,6 +295,8 @@ export default function Investments() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {podeEditarReserva ? (
+              <>
               <button
                 type="button"
                 className="btn btn-secundario btn-sm"
@@ -310,6 +321,8 @@ export default function Investments() {
               >
                 + Aporte
               </button>
+              </>
+              ) : null}
               <button
                 type="button"
                 className="btn btn-secundario btn-sm"
@@ -347,13 +360,15 @@ export default function Investments() {
                           <td className="px-4 py-2.5 text-muted-foreground tabular-nums">{formatarData(c.date)}</td>
                           <td className="px-4 py-2.5 text-right tabular-nums font-medium">{formatCurrency(c.amountCents)}</td>
                           <td className="px-4 py-2.5 text-right">
-                            <button
-                              type="button"
-                              className="text-sm font-medium text-destructive hover:underline underline-offset-4"
-                              onClick={() => setConfirmarExclusaoAporteReserva(c.id)}
-                            >
-                              Excluir
-                            </button>
+                            {podeEditarReserva ? (
+                              <button
+                                type="button"
+                                className="text-sm font-medium text-destructive hover:underline underline-offset-4"
+                                onClick={() => setConfirmarExclusaoAporteReserva(c.id)}
+                              >
+                                Excluir
+                              </button>
+                            ) : null}
                           </td>
                         </tr>
                       ))}
@@ -364,7 +379,9 @@ export default function Investments() {
             </div>
           ) : null}
         </div>
+        ) : null}
 
+        {podeLerInvestimentos ? (
         <div className="surface-card p-6">
           <p className="text-sm font-semibold mb-4">Investimentos</p>
           {investments.length === 0 ? (
@@ -381,6 +398,8 @@ export default function Investments() {
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      {podeEditarInvestimentos ? (
+                      <>
                       <button
                         type="button"
                         className="btn btn-secundario btn-sm"
@@ -402,6 +421,8 @@ export default function Investments() {
                       >
                         + Aporte
                       </button>
+                      </>
+                      ) : null}
                       <button
                         type="button"
                         className="btn btn-secundario btn-sm"
@@ -437,13 +458,15 @@ export default function Investments() {
                                 <td className="px-4 py-2.5 text-muted-foreground tabular-nums">{formatarData(c.date)}</td>
                                 <td className="px-4 py-2.5 text-right tabular-nums font-medium">{formatCurrency(c.amountCents)}</td>
                                 <td className="px-4 py-2.5 text-right">
-                                  <button
-                                    type="button"
-                                    className="text-sm font-medium text-destructive hover:underline underline-offset-4"
-                                    onClick={() => setConfirmarExclusaoAporteInv(c.id)}
-                                  >
-                                    Excluir
-                                  </button>
+                                  {podeEditarInvestimentos ? (
+                                    <button
+                                      type="button"
+                                      className="text-sm font-medium text-destructive hover:underline underline-offset-4"
+                                      onClick={() => setConfirmarExclusaoAporteInv(c.id)}
+                                    >
+                                      Excluir
+                                    </button>
+                                  ) : null}
                                 </td>
                               </tr>
                             ))}
@@ -457,6 +480,7 @@ export default function Investments() {
             </div>
           )}
         </div>
+        ) : null}
       </div>
 
       {modalReserva ? (

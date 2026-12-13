@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import ModalConfirmacao from "../components/ModalConfirmacao";
 import { useCompetenciaMensal } from "../context/CompetenciaMensalContext";
+import { useAuth } from "../context/AuthContext";
 import { PlayCircle, Plus, Repeat } from "lucide-react";
 
 type Recurrence = {
@@ -46,6 +47,8 @@ const traduzirStatus = (status: string) => {
 
 export default function Recurrences() {
   const { competenciaMensal } = useCompetenciaMensal();
+  const { pode } = useAuth();
+  const podeEditar = pode("recurrences.write");
   const [recorrencias, setRecorrencias] = useState<Recurrence[]>([]);
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [metodos, setMetodos] = useState<PaymentMethod[]>([]);
@@ -75,7 +78,12 @@ export default function Recurrences() {
   }, []);
 
   const carregarDados = async () => {
-    const [recs, cats, mets] = await Promise.all([api.getRecurrences(), api.getCategories(), api.getPaymentMethods()]);
+    // Categorias e metodos so dao nome as colunas: sem permissao de ler, a tela segue sem eles.
+    const [recs, cats, mets] = await Promise.all([
+      api.getRecurrences(),
+      api.getCategories().catch(() => []),
+      api.getPaymentMethods().catch(() => []),
+    ]);
     setRecorrencias(recs);
     setCategorias(cats);
     setMetodos(mets);
@@ -251,6 +259,7 @@ export default function Recurrences() {
         titulo="Recorrências"
         subtitulo="Lançamentos automáticos mensais"
         acaoDireita={
+          podeEditar ? (
           <div className="flex gap-2">
             <button
               type="button"
@@ -270,6 +279,7 @@ export default function Recurrences() {
               Nova Recorrência
             </button>
           </div>
+          ) : null
         }
       />
 
@@ -508,6 +518,7 @@ export default function Recurrences() {
                     {formatarMoeda(rec.amountCents)}
                   </td>
                   <td className="px-5 py-3.5 text-right">
+                    {podeEditar ? (
                     <div className="flex items-center justify-end gap-2 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
                       <button
                         type="button"
@@ -561,6 +572,7 @@ export default function Recurrences() {
                         </button>
                       )}
                     </div>
+                    ) : null}
                   </td>
                 </tr>
               ))}

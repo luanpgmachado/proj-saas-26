@@ -10,6 +10,7 @@ export default function CreateAccount() {
   const { entrarComSessaoExistente } = useAuth();
 
   const [email, setEmail] = useState<string | null>(null);
+  const [workspaceName, setWorkspaceName] = useState<string | null>(null);
   const [erroToken, setErroToken] = useState<string | null>(null);
   const [nome, setNome] = useState("");
   const [senha, setSenha] = useState("");
@@ -23,7 +24,10 @@ export default function CreateAccount() {
     }
     api
       .getInvite(token)
-      .then((res) => setEmail(res.email))
+      .then((res) => {
+        setEmail(res.email);
+        setWorkspaceName(res.workspaceName);
+      })
       .catch((err) => setErroToken(err instanceof Error ? err.message : "Convite inválido ou expirado"));
   }, [token]);
 
@@ -56,7 +60,14 @@ export default function CreateAccount() {
     <main className="min-h-screen w-full flex items-center justify-center bg-background p-safe-4">
       <form onSubmit={aoSubmeter} className="surface-card w-full max-w-[360px] p-6">
         <h1 className="text-lg font-semibold mb-1">Criar conta</h1>
-        <p className="text-sm text-muted-foreground mb-6">{email ?? "Validando convite..."}</p>
+        <p className="text-sm text-muted-foreground mb-6">
+          {email ?? "Validando convite..."}
+          {email && workspaceName ? (
+            <span className="block mt-1">
+              Workspace: <span className="text-foreground font-medium">{workspaceName}</span>
+            </span>
+          ) : null}
+        </p>
 
         <label className="block mb-4">
           <span className="block text-xs font-medium text-muted-foreground mb-1">Nome</span>

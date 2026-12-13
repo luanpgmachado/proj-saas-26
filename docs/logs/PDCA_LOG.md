@@ -1,5 +1,15 @@
 # Registro PDCA
 
+## 2026-12-13 — Seção Acessos e telas por permissão (DEV-447)
+- **Plan:** Fase 3 da v2.0.0, sobre a branch da `DEV-443` (o frontend usa `permissions` e `workspace` do AuthUser e as rotas de grupos). Seguir `UX_BLUEPRINT.md` ("Comportamento por permissão" e "Seção Acessos"). O frontend só decide o que mostrar; a barreira é o backend.
+- **Do:**
+  - `AuthContext`: usuário com `status`, `workspace` e `permissions`, mais `pode(permissão)`. `lib/api.ts`: tipos do contrato e rotas de Acessos (convites, bloqueio, reset, grupos, catálogo, auditoria); `403` de usuário bloqueado volta ao login.
+  - `lib/permissoes-ui.ts`: rota -> permissões, rótulos dos recursos e datas locais. `App.tsx`: rotas `/acessos/*`, `/admin/users` e `/acessos` redirecionam, rota sem permissão mostra "Você não tem acesso a esta tela." (`components/SemAcesso.tsx`). `BarraLateral`: itens filtrados por permissão, grupo Acessos com `access.manage`, nome do workspace sob o nome do produto.
+  - `pages/acessos/`: Usuários (convite com grupo ou workspace novo para admin da plataforma, tabela que vira lista até `sm`, editar nome/e-mail/grupos/posse, bloquear, desbloquear, redefinição de senha, excluir, motivo em texto quando a ação está desligada, convites pendentes), Grupos e permissões (formulário inline no topo, Ler/Editar por área, Editar marca Ler, grupos padrão com nome fixo, Administrador sem desmarcar, excluir só sem membros e não padrão) e Auditoria (somente leitura, "Carregar mais"). `pages/AdminUsers.tsx` removida.
+  - Botões de gravar escondidos sem `.write` em Dashboard, Lançamentos, Recorrências (inclui "Gerar Mês"), Categorias, Métodos de Pagamento, Metas e Investimentos/Reserva. `CreateAccount` mostra o workspace do convite.
+- **Check:** `tsc` (client e server), `npm run build` e `npm test` 116 de 116 (6 novos em `tests/permissoes-ui.test.ts`). Sem conferência visual em navegador nesta máquina (sem navegador instalado): a tela em 390px fica para o Luan conferir.
+- **Act:** Merge só depois do PR da `DEV-443`. Produção depende da janela da `0004`. Mensagem inline de `403` nas telas antigas segue como estava (erros de gravação nelas vão para o console); como os botões somem sem `.write`, o caso fica raro.
+
 ## 2026-12-13 — Grupos de acesso e permissões por workspace (DEV-443)
 - **Plan:** Fase 3 da v2.0.0. Contrato já escrito pela `DEV-434` (`API_CONTRACT.md`, "Entidades de acesso" e "Acessos"; `MODELO_DADOS.md`, tabelas de grupos). Trocar a ponte da `DEV-445` (`access.manage` = `isAdmin`) por permissões vindas dos grupos, conferidas em toda rota. Risco: o código novo não sobe sem as tabelas de grupos, então a migração vai antes do deploy.
 - **Do:**

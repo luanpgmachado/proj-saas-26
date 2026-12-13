@@ -11,12 +11,15 @@ import {
   LineChart,
   LogOut,
   Users,
+  ShieldCheck,
+  History,
   X,
 } from "lucide-react";
 import { Logo } from "./Logo";
 import { LinkNavegacao } from "./LinkNavegacao";
 import { SeletorCompetenciaMensal } from "./SeletorCompetenciaMensal";
 import { useAuth } from "../context/AuthContext";
+import { PERMISSAO_GERIR_ACESSOS, podeAbrirRota } from "../lib/permissoes-ui";
 
 type ItemNav = {
   href: string;
@@ -32,7 +35,7 @@ type Props = {
 };
 
 export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
-  const { usuario, sair } = useAuth();
+  const { usuario, sair, pode } = useAuth();
   const [recolhidaPref, setRecolhidaPref] = useState(false);
   const [desktop, setDesktop] = useState(() =>
     typeof window === "undefined" ? true : window.matchMedia("(min-width: 768px)").matches,
@@ -61,28 +64,46 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
     });
   };
 
+  // Cada item so aparece com a permissao de leitura da tela (DEV-447).
   const navPrincipal: ItemNav[] = useMemo(
-    () => [
-      { href: "/", titulo: "Dashboard", Icone: LayoutDashboard },
-      { href: "/transactions", titulo: "Lançamentos", Icone: Receipt },
-      { href: "/recurrences", titulo: "Recorrências", Icone: Repeat },
-      { href: "/annual", titulo: "Panorama Anual", Icone: LineChart },
-      { href: "/goals", titulo: "Metas", Icone: Target },
-      { href: "/investments", titulo: "Investimentos", Icone: Wallet },
-    ],
-    []
+    () =>
+      [
+        { href: "/", titulo: "Dashboard", Icone: LayoutDashboard },
+        { href: "/transactions", titulo: "Lançamentos", Icone: Receipt },
+        { href: "/recurrences", titulo: "Recorrências", Icone: Repeat },
+        { href: "/annual", titulo: "Panorama Anual", Icone: LineChart },
+        { href: "/goals", titulo: "Metas", Icone: Target },
+        { href: "/investments", titulo: "Investimentos", Icone: Wallet },
+      ].filter((item) => podeAbrirRota(item.href, pode)),
+    [pode]
   );
 
-  const navConfig: ItemNav[] = useMemo(() => {
-    const itens: ItemNav[] = [
-      { href: "/categories", titulo: "Categorias", Icone: Tags },
-      { href: "/payment-methods", titulo: "Métodos de Pagamento", Icone: CreditCard },
-    ];
-    if (usuario?.isAdmin) {
-      itens.push({ href: "/admin/users", titulo: "Usuários", Icone: Users });
-    }
-    return itens;
-  }, [usuario?.isAdmin]);
+  const navConfig: ItemNav[] = useMemo(
+    () =>
+      [
+        { href: "/categories", titulo: "Categorias", Icone: Tags },
+        { href: "/payment-methods", titulo: "Métodos de Pagamento", Icone: CreditCard },
+      ].filter((item) => podeAbrirRota(item.href, pode)),
+    [pode]
+  );
+
+  const navAcessos: ItemNav[] = useMemo(
+    () =>
+      pode(PERMISSAO_GERIR_ACESSOS)
+        ? [
+            { href: "/acessos/usuarios", titulo: "Usuários", Icone: Users },
+            { href: "/acessos/grupos", titulo: "Grupos e permissões", Icone: ShieldCheck },
+            { href: "/acessos/auditoria", titulo: "Auditoria", Icone: History },
+          ]
+        : [],
+    [pode]
+  );
+
+  const grupos: { titulo: string; itens: ItemNav[] }[] = [
+    { titulo: "Principal", itens: navPrincipal },
+    { titulo: "Configurações", itens: navConfig },
+    { titulo: "Acessos", itens: navAcessos },
+  ].filter((g) => g.itens.length > 0);
 
   return (
     <aside
@@ -99,7 +120,14 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
       <div className="flex items-center gap-3 px-4 h-16 shrink-0">
         <Logo />
         {recolhida ? null : (
-          <span className="font-semibold text-foreground text-sm tracking-tight">Finança Familiar</span>
+          <span className="flex flex-col min-w-0">
+            <span className="font-semibold text-foreground text-sm tracking-tight">Finança Familiar</span>
+            {usuario?.workspace ? (
+              <span className="text-xs text-sidebar-muted truncate" title={usuario.workspace.name}>
+                {usuario.workspace.name}
+              </span>
+            ) : null}
+          </span>
         )}
         <button
           type="button"
@@ -131,35 +159,22 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
       </div>
 
       <nav className="flex-1 px-2 py-4 space-y-6 overflow-y-auto">
-        <div>
-          {recolhida ? null : (
-            <p className="px-3 mb-2 text-[11px] font-medium uppercase tracking-wider text-sidebar-muted">
-              Principal
-            </p>
-          )}
-          <ul className="space-y-0.5">
-            {navPrincipal.map((item) => (
-              <li key={item.href}>
-                <LinkNavegacao href={item.href} titulo={item.titulo} Icone={item.Icone} recolhida={recolhida} />
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div>
-          {recolhida ? null : (
-            <p className="px-3 mb-2 text-[11px] font-medium uppercase tracking-wider text-sidebar-muted">
-              Configurações
-            </p>
-          )}
-          <ul className="space-y-0.5">
-            {navConfig.map((item) => (
-              <li key={item.href}>
-                <LinkNavegacao href={item.href} titulo={item.titulo} Icone={item.Icone} recolhida={recolhida} />
-              </li>
-            ))}
-          </ul>
-        </div>
+        {grupos.map((grupo) => (
+          <div key={grupo.titulo}>
+            {recolhida ? null : (
+              <p className="px-3 mb-2 text-[11px] font-medium uppercase tracking-wider text-sidebar-muted">
+                {grupo.titulo}
+              </p>
+            )}
+            <ul className="space-y-0.5">
+              {grupo.itens.map((item) => (
+                <li key={item.href}>
+                  <LinkNavegacao href={item.href} titulo={item.titulo} Icone={item.Icone} recolhida={recolhida} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
 
       <footer className="px-2 pb-3 flex flex-col gap-2">

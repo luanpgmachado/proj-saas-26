@@ -1,11 +1,13 @@
 import { Suspense, lazy, useEffect } from "react";
-import { Route, Switch, useLocation } from "wouter";
+import { Redirect, Route, Switch, useLocation } from "wouter";
 import { LayoutAplicativo } from "./components/LayoutAplicativo";
 import { useAuth } from "./context/AuthContext";
 import Login from "./pages/Login";
 import CreateAccount from "./pages/CreateAccount";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import { SemAcesso } from "./components/SemAcesso";
+import { podeAbrirRota } from "./lib/permissoes-ui";
 
 // Code-splitting por rota: reduz JS inicial e melhora TTI/FID em conexoes lentas.
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -16,7 +18,9 @@ const Goals = lazy(() => import("./pages/Goals"));
 const Investments = lazy(() => import("./pages/Investments"));
 const Recurrences = lazy(() => import("./pages/Recurrences"));
 const Categories = lazy(() => import("./pages/Categories"));
-const AdminUsers = lazy(() => import("./pages/AdminUsers"));
+const AcessosUsuarios = lazy(() => import("./pages/acessos/AcessosUsuarios"));
+const AcessosGrupos = lazy(() => import("./pages/acessos/AcessosGrupos"));
+const AcessosAuditoria = lazy(() => import("./pages/acessos/AcessosAuditoria"));
 
 const TITULOS: Record<string, string> = {
   "/": "Dashboard",
@@ -27,14 +31,16 @@ const TITULOS: Record<string, string> = {
   "/investments": "Investimentos",
   "/recurrences": "Recorrências",
   "/categories": "Categorias",
-  "/admin/users": "Usuários",
+  "/acessos/usuarios": "Acessos · Usuários",
+  "/acessos/grupos": "Acessos · Grupos e permissões",
+  "/acessos/auditoria": "Acessos · Auditoria",
   "/criar-conta": "Criar conta",
   "/esqueci-senha": "Esqueci a senha",
   "/redefinir-senha": "Redefinir senha",
 };
 
 export default function App() {
-  const { usuario, carregando } = useAuth();
+  const { usuario, carregando, pode } = useAuth();
   const [location] = useLocation();
 
   useEffect(() => {
@@ -67,18 +73,31 @@ export default function App() {
   return (
     <LayoutAplicativo>
       <Suspense fallback={<div className="surface-card p-5 mt-8">Carregando...</div>}>
-        <Switch>
-          <Route path="/" component={Dashboard} />
-          <Route path="/transactions" component={Transactions} />
-          <Route path="/payment-methods" component={PaymentMethods} />
-          <Route path="/annual" component={AnnualView} />
-          <Route path="/goals" component={Goals} />
-          <Route path="/investments" component={Investments} />
-          <Route path="/recurrences" component={Recurrences} />
-          <Route path="/categories" component={Categories} />
-          {usuario.isAdmin ? <Route path="/admin/users" component={AdminUsers} /> : null}
-          <Route component={Dashboard} />
-        </Switch>
+        {/* Tela aberta pela URL sem a permissao dela: aviso no lugar do conteudo (DEV-447). */}
+        {podeAbrirRota(location, pode) ? (
+          <Switch>
+            <Route path="/" component={Dashboard} />
+            <Route path="/transactions" component={Transactions} />
+            <Route path="/payment-methods" component={PaymentMethods} />
+            <Route path="/annual" component={AnnualView} />
+            <Route path="/goals" component={Goals} />
+            <Route path="/investments" component={Investments} />
+            <Route path="/recurrences" component={Recurrences} />
+            <Route path="/categories" component={Categories} />
+            <Route path="/acessos/usuarios" component={AcessosUsuarios} />
+            <Route path="/acessos/grupos" component={AcessosGrupos} />
+            <Route path="/acessos/auditoria" component={AcessosAuditoria} />
+            <Route path="/acessos">
+              <Redirect to="/acessos/usuarios" replace />
+            </Route>
+            <Route path="/admin/users">
+              <Redirect to="/acessos/usuarios" replace />
+            </Route>
+            <Route>{podeAbrirRota("/", pode) ? <Dashboard /> : <SemAcesso />}</Route>
+          </Switch>
+        ) : (
+          <SemAcesso />
+        )}
       </Suspense>
     </LayoutAplicativo>
   );

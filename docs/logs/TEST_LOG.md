@@ -1,5 +1,10 @@
 # Registro de Testes
 
+## 2026-12-13 — DEV-447: seção Acessos e telas por permissão
+- `npm test`: 116/116 no banco `financa_test` local e descartável. Novos em `tests/permissoes-ui.test.ts`: toda rota pede permissões do catálogo; Administrador abre todas as telas e Acessos; Membro e Leitor abrem as financeiras e não abrem Acessos; sem permissão nenhuma tela abre; Dashboard e Panorama dependem de `transactions.read`; Investimentos abre com reserva ou investimentos.
+- `tsc --noEmit` (client e server) e `npm run build` OK.
+- Não feito: conferência visual em navegador (390px, foco, leitor de tela). A máquina do agente não tem navegador instalado.
+
 ## 2026-12-13 — DEV-443: grupos de acesso, permissões por rota e migração 0004
 - Ambiente: Postgres 16 local e descartável na máquina de nuvem do agente (porta 55440, bancos `financa_test` e `ensaio`). Nada executado contra produção; nenhum dado real usado.
 - `npm test`: 110/110. Novos em `tests/grupos-de-acesso.test.ts`: AuthUser com `workspace` e `permissions` (web e por token); usuário sem grupo sem permissão; toda rota financeira tem permissão declarada (lê a pilha do router); Leitor lê tudo e recebe `403` em 16 gravações sem mudar o banco; resumos exigem `transactions.read`; mudança no grupo vale na requisição seguinte; catálogo, grupos iniciais e contagem de membros; criar, renomear, proteger e excluir grupos com trilha; grupo de outro workspace `404`; `groupIds` no PATCH (vazio ou de outro workspace `400`, não sair do Administrador, workspace não fica sem Administrador); só `isAdmin` muda `isAdmin` e convida para workspace novo; convite com grupo, sem grupo (Membro) e com grupo excluído (Membro); workspace novo com grupos iniciais, dono no Administrador e isolado.

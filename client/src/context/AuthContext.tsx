@@ -1,14 +1,17 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, setUnauthorizedHandler } from "../lib/api";
-
-type Usuario = { id: number; email: string; name: string; isAdmin: boolean };
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { api, setUnauthorizedHandler, type UsuarioLogado } from "../lib/api";
 
 type ValorContexto = {
-  usuario: Usuario | null;
+  usuario: UsuarioLogado | null;
   carregando: boolean;
   entrar: (email: string, senha: string) => Promise<void>;
-  entrarComSessaoExistente: (usuario: Usuario) => void;
+  entrarComSessaoExistente: (usuario: UsuarioLogado) => void;
   sair: () => Promise<void>;
+  /**
+   * O usuario tem a permissao? Vem de `permissions` do login ou de /api/auth/me (DEV-443).
+   * So decide o que mostrar: o backend e a barreira real.
+   */
+  pode: (permissao: string) => boolean;
 };
 
 const Contexto = createContext<ValorContexto | null>(null);
@@ -18,7 +21,7 @@ type Props = {
 };
 
 export function AuthProvider({ children }: Props) {
-  const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [usuario, setUsuario] = useState<UsuarioLogado | null>(null);
   const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
@@ -38,7 +41,7 @@ export function AuthProvider({ children }: Props) {
     setUsuario(usuarioLogado);
   };
 
-  const entrarComSessaoExistente = (usuarioLogado: Usuario) => {
+  const entrarComSessaoExistente = (usuarioLogado: UsuarioLogado) => {
     setUsuario(usuarioLogado);
   };
 
@@ -47,9 +50,14 @@ export function AuthProvider({ children }: Props) {
     setUsuario(null);
   };
 
+  const pode = useCallback(
+    (permissao: string) => Boolean(usuario?.permissions?.includes(permissao)),
+    [usuario],
+  );
+
   const valor = useMemo<ValorContexto>(
-    () => ({ usuario, carregando, entrar, entrarComSessaoExistente, sair }),
-    [usuario, carregando]
+    () => ({ usuario, carregando, entrar, entrarComSessaoExistente, sair, pode }),
+    [usuario, carregando, pode]
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
