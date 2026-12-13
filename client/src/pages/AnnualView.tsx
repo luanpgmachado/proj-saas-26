@@ -55,7 +55,56 @@ export default function AnnualView() {
       />
 
       <div className="surface-card overflow-hidden">
-        <div className="overflow-x-auto relative">
+        {/* Celular (< 768px): um cartão por mês, sem tabela larga (DEV-448). */}
+        <ul className="md:hidden divide-y divide-border" aria-label={`Panorama de ${year}`}>
+          {summary.map((row, idx) => (
+            <li key={row.month} className="px-4 py-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-sm font-medium">{monthNames[idx] ?? row.month}</span>
+                <span className={`text-sm tabular-nums font-semibold whitespace-nowrap ${corSaldo(row.balanceCents)}`}>
+                  <span className="sr-only">Saldo </span>
+                  {formatCurrency(row.balanceCents)}
+                </span>
+              </div>
+              <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
+                <div className="flex gap-1">
+                  <dt className="text-muted-foreground">Entradas</dt>
+                  <dd className={`tabular-nums font-medium ${corValor(row.entriesCents, "text-success")}`}>
+                    {formatCurrency(row.entriesCents)}
+                  </dd>
+                </div>
+                <div className="flex gap-1">
+                  <dt className="text-muted-foreground">Saídas</dt>
+                  <dd className={`tabular-nums font-medium ${corValor(row.exitsCents, "text-destructive")}`}>
+                    {formatCurrency(row.exitsCents)}
+                  </dd>
+                </div>
+              </dl>
+            </li>
+          ))}
+          <li className="px-4 py-3 bg-muted/30">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm font-semibold">Total</span>
+              <span className={`text-sm tabular-nums font-semibold whitespace-nowrap ${corSaldo(totalBalance)}`}>
+                <span className="sr-only">Saldo </span>
+                {formatCurrency(totalBalance)}
+              </span>
+            </div>
+            <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
+              <div className="flex gap-1">
+                <dt className="text-muted-foreground">Entradas</dt>
+                <dd className="tabular-nums font-semibold">{formatCurrency(totalEntries)}</dd>
+              </div>
+              <div className="flex gap-1">
+                <dt className="text-muted-foreground">Saídas</dt>
+                <dd className="tabular-nums font-semibold">{formatCurrency(totalExits)}</dd>
+              </div>
+            </dl>
+          </li>
+        </ul>
+
+        {/* Tablet e desktop: tabela. */}
+        <div className="hidden md:block overflow-x-auto relative">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-xs text-muted-foreground uppercase tracking-wider">

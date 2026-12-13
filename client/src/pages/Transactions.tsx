@@ -201,7 +201,7 @@ export default function Transactions() {
       />
 
       <div className="surface-card-sm p-3 mb-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {chips.map((c) => (
             <button
               key={c.value}
