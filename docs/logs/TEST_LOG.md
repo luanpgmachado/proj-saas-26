@@ -23,6 +23,16 @@
 - Guardas do `ensaio_migracao.sh`: recusa sem `ENSAIO_COPIA_LOCAL=1`, com host remoto na URL, com `host=` na query e com `PGHOST` remoto; aceita socket local.
 - Pendente (Luan, antes da DEV-442): repetir o ensaio com a cópia restaurada do backup real de produção (`docs/MIGRACAO_V2_PRODUCAO.md`, seção 1) e revisar o passo a passo da janela.
 
+## 2026-12-13 — DEV-445: governança de acessos e bloqueio de usuário
+- Ambiente: nuvem (agente), Node 22, `npm ci` do `package-lock`, Postgres 16 local e descartável (porta 5520, banco `financa_test`), `TEST_DATABASE_URL` apontando para ele. Nenhum banco de desenvolvimento ou produção usado; nenhum e-mail real (`server/email.ts` substituído por funções falsas no teste).
+- Base: `main` em `04fd975` (DEV-435, 436, 437 e 438 já no `main`; `npm test` dava 61 de 65, com 4 falhas de bloqueio).
+- `npm test`: 3 arquivos, **87 de 87 passam**.
+  - `bloqueio-usuario.test.ts`: os 4 que falhavam (sessão aberta, gravação, `/auth/me` e login de bloqueado) agora passam.
+  - `acessos-admin.test.ts` (novo, 22): sem `access.manage` → `403` em todas as rotas de Acessos; lista só o workspace do admin; outro workspace → `404` sem alterar nada; trilha de um workspace invisível para o admin de outro; bloquear derruba sessão web, recusa login web e por token, invalida access token ainda válido e revoga o refresh; desbloquear devolve o acesso; repetir não duplica a trilha; proteções (não se bloqueia, não se exclui, não tira o próprio admin, workspace não fica sem dono); sem cadastro aberto; editar com antes e depois na trilha; e-mail duplicado ou inválido → `400`; reset de senha envia e-mail, o link funciona e o token não aparece na trilha; falha de e-mail → `502` sem trilha; convite e convites pendentes; excluir derruba a sessão; paginação e limites da trilha; `lastLoginAt` no login web e por token; senha errada de bloqueado → `401`.
+- Migração `0003_audit_log.sql`: banco com o schema do `main` via `drizzle-kit push`, um workspace e um usuário; `0003` aplicada duas vezes (segunda só com avisos "already exists"); `drizzle-kit push` com o schema da branch: "No changes detected"; contagem de `users` igual.
+- Rollback `rollback/0003_audit_log_down.sql` (pedido pelo roteiro da DEV-439): `0003` aplicada duas vezes, uma linha gravada em `audit_log`, `0003_down` rodado duas vezes (tabela removida, `users` e `workspaces` intactos); em seguida `0002_down` e `0001_down` do PR #14 nessa ordem voltaram o banco à v1; reaplicar `0001`, `0002` e `0003` e `drizzle-kit push` com o schema da branch: "No changes detected".
+- `npx tsc -p tsconfig.server.json --noEmit`, `npx tsc --noEmit` e `npm run build`: OK.
+
 ## 2026-12-12 — DEV-441: PWA no iPhone
 - Ambiente: nuvem, Node 22, `npm ci` do `package-lock`. Sem navegador disponível (Chrome/Playwright ausentes), então sem Lighthouse nem screenshot.
 - `npx tsc --noEmit -p tsconfig.json`: sem erros. `npm run build`: OK; `dist/public` contém `manifest.webmanifest`, `sw.js` e `icons/`.

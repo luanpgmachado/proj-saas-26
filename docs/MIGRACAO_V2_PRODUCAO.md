@@ -16,7 +16,7 @@ no `main`, o mesmo passo a passo aplica também, sem mudar nada aqui:
 |---|---|---|
 | `migrations/0001_multiusuario_workspaces.sql` (DEV-435) | `workspaces`, `workspace_members`, `users.status`, `users.last_login_at`, `workspace_id` NOT NULL nas 7 tabelas financeiras; tudo no workspace "Família" | Só preenche `workspace_id`; nenhuma linha some |
 | `migrations/0002_refresh_tokens.sql` (DEV-436) | Tabela `refresh_tokens` | Não |
-| `0003_...` (DEV-445, ainda não existe) | `audit_log` e grupos, conforme o PR da DEV-445 | Ver o PR |
+| `migrations/0003_audit_log.sql` (DEV-445) | Tabela `audit_log` (trilha de auditoria de acessos) | Não |
 
 Cada migração roda numa transação única e é idempotente: se der erro no meio, o Postgres desfaz
 aquele arquivo inteiro, e as que já foram aplicadas rodam de novo sem alterar nada. Por isso
@@ -260,7 +260,7 @@ Lançamentos feitos entre a migração e o rollback se perdem no plano A.
 Não estão na exceção do RUNBOOK: só com sua aprovação explícita na hora. Rodam na ordem
 **inversa** das migrações aplicadas (veja `aplicar.txt`):
 ```bash
-# Quando a 0003 existir, o 0003_down (que o PR da DEV-445 precisa trazer) vem primeiro.
+docker exec <container-postgres> sh -c "$P -f /tmp/v2/migrations/rollback/0003_audit_log_down.sql"
 docker exec <container-postgres> sh -c "$P -f /tmp/v2/migrations/rollback/0002_refresh_tokens_down.sql"
 docker exec <container-postgres> sh -c "$P -f /tmp/v2/migrations/rollback/0001_multiusuario_workspaces_down.sql"
 ```

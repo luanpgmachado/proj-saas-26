@@ -30,6 +30,8 @@ export const ANO = "2026";
 export const MES_SEM_GERACAO = "2026-05";
 
 const TABELAS = [
+  "audit_log",
+  "refresh_tokens",
   "investment_contributions",
   "investments",
   "reserve_contributions",

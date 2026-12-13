@@ -13,6 +13,7 @@ import {
   tokens,
   workspaces,
   workspaceMembers,
+  auditLog,
   type Category,
   type InsertCategory,
   type PaymentMethod,
@@ -37,9 +38,10 @@ import {
   type InsertUser,
   type Token,
   type InsertToken,
+  type InsertAuditLogEntry,
 } from "@shared/schema";
 import { db, pool } from "./db";
-import { eq, and, gte, lte, isNotNull, isNull, inArray } from "drizzle-orm";
+import { eq, and, gte, gt, lt, lte, isNotNull, isNull, inArray, desc, ne } from "drizzle-orm";
 
 class HttpError extends Error {
   statusCode: number;
@@ -1026,7 +1028,7 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(users);
   }
 
-  async updateUser(id: number, patch: { name?: string; isAdmin?: boolean }): Promise<User | undefined> {
+  async updateUser(id: number, patch: { name?: string; email?: string; isAdmin?: boolean }): Promise<User | undefined> {
     const [updated] = await db.update(users).set(patch).where(eq(users.id, id)).returning();
     return updated;
   }
@@ -1043,6 +1045,94 @@ export class DatabaseStorage implements IStorage {
   async deleteSessionsForUser(userId: number): Promise<void> {
     await pool.query(`DELETE FROM session WHERE (sess->>'userId')::int = $1`, [userId]);
   }
+
+  // ---- Governanca de acessos (DEV-445) ----
+
+  async setUserStatus(id: number, status: "active" | "blocked"): Promise<User | undefined> {
+    const [updated] = await db.update(users).set({ status }).where(eq(users.id, id)).returning();
+    return updated;
+  }
+
+  async registrarLogin(id: number): Promise<void> {
+    await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, id));
+  }
+
+  // Membros do workspace com o papel de posse (owner | member). Usuario de outro
+  // workspace nao aparece: as rotas de Acessos tratam como inexistente (404).
+  async getMembrosDoWorkspace(workspaceId: number): Promise<MembroDoWorkspace[]> {
+    const linhas = await db
+      .select({ user: users, role: workspaceMembers.role })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(eq(workspaceMembers.workspaceId, workspaceId))
+      .orderBy(users.id);
+    return linhas.map((l) => ({ ...l.user, role: l.role }));
+  }
+
+  async getMembroDoWorkspace(workspaceId: number, userId: number): Promise<MembroDoWorkspace | undefined> {
+    const [linha] = await db
+      .select({ user: users, role: workspaceMembers.role })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)));
+    return linha ? { ...linha.user, role: linha.role } : undefined;
+  }
+
+  async setRoleNoWorkspace(workspaceId: number, userId: number, role: "owner" | "member"): Promise<void> {
+    await db
+      .update(workspaceMembers)
+      .set({ role })
+      .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)));
+  }
+
+  async emailEmUsoPorOutro(email: string, userId: number): Promise<boolean> {
+    const [outro] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.email, email), ne(users.id, userId)));
+    return Boolean(outro);
+  }
+
+  // Convites pendentes (nao usados e nao expirados) feitos por membros do workspace.
+  // O convite ainda nao guarda o workspace de destino (coluna vem na DEV-443).
+  async getConvitesPendentes(workspaceId: number): Promise<Token[]> {
+    const membros = db
+      .select({ userId: workspaceMembers.userId })
+      .from(workspaceMembers)
+      .where(eq(workspaceMembers.workspaceId, workspaceId));
+    return db
+      .select()
+      .from(tokens)
+      .where(
+        and(
+          eq(tokens.type, "invite"),
+          isNull(tokens.usedAt),
+          gt(tokens.expiresAt, new Date()),
+          inArray(tokens.createdByUserId, membros),
+        ),
+      )
+      .orderBy(desc(tokens.createdAt));
+  }
+
+  async registrarAuditoria(entrada: InsertAuditLogEntry): Promise<void> {
+    await db.insert(auditLog).values(entrada);
+  }
+
+  // Mais recentes primeiro; `before` = id da ultima linha recebida, para paginar.
+  async getAuditoria(workspaceId: number, limit: number, before?: number) {
+    const filtro = before
+      ? and(eq(auditLog.workspaceId, workspaceId), lt(auditLog.id, before))
+      : eq(auditLog.workspaceId, workspaceId);
+    return db
+      .select({ entrada: auditLog, actorName: users.name })
+      .from(auditLog)
+      .leftJoin(users, eq(users.id, auditLog.actorUserId))
+      .where(filtro)
+      .orderBy(desc(auditLog.id))
+      .limit(limit);
+  }
 }
+
+export type MembroDoWorkspace = User & { role: string };
 
 export const storage = new DatabaseStorage();
