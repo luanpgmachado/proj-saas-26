@@ -25,5 +25,5 @@ CREATE INDEX IF NOT EXISTS audit_log_workspace_id_idx ON audit_log (workspace_id
 
 COMMIT;
 
--- Rollback (so se necessario; apaga a trilha registrada ate ali):
---   DROP TABLE IF EXISTS audit_log;
+-- Rollback (plano B, so com aprovacao do Luan na hora; apaga a trilha registrada ate ali):
+--   migrations/rollback/0003_audit_log_down.sql (rodar antes dos rollbacks da 0002 e da 0001).
