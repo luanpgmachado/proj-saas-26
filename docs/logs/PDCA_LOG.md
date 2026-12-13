@@ -409,3 +409,14 @@
   - DEV-438: transformar o smoke em testes automatizados (vitest + supertest) por rota.
   - DEV-443: permissoes por rota usam o mesmo ponto (`server/workspace.ts`) e o convite passa a definir o workspace (tirar a ponte de `createUser`).
   - `/api/admin/users` ainda lista usuarios de todos os workspaces: escopo de Acessos fica na DEV-443.
+
+## 2026-12-13 - DEV-448 - Layout mobile do PWA no iPhone
+- **Plan:** depois do deploy da v2.0.0, o app instalado no iPhone nao mostrava layout de celular. O video citado na issue nao estava anexado; diagnostico feito pelo codigo (viewport ok; diferenca de front v1 -> v2 pequena).
+- **Do:**
+  - `client/src/index.css`: campos com 16px abaixo de 768px (o iOS ampliava a pagina ao focar campo de 14px e o PWA ficava ampliado, com rolagem lateral); `text-size-adjust: 100%`.
+  - `AnnualView.tsx`: lista em cartoes abaixo de 768px; tabela so a partir de `md`. Lancamentos e Recorrencias em cartoes ja vieram do PR #16.
+  - `LayoutAplicativo.tsx` + `SeletorCompetenciaCompacto`: competencia na barra do topo do celular em Dashboard, Lancamentos e Recorrencias.
+  - `Modal.tsx`: altura maxima dentro da area segura (antes `100vh - 2rem` passava do espaco com notch e barra inferior).
+  - Canonico: `UX_BLUEPRINT.md`.
+- **Check:** tsc, `npm run build`, `npm test` (87/87). Sem prints em 390px: sem navegador disponivel na nuvem.
+- **Act / pendencias:** teste no iPhone (app instalado) pelo Luan. Recorrencias, Metas e Investimentos seguem com tabela que rola dentro do cartao.
