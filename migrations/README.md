@@ -7,6 +7,7 @@ producao (ver `docs/canonicos/RUNBOOK.md`).
 ## Convencao
 - Nome: `NNNN_descricao.sql` (ex: `0001_multiusuario_workspaces.sql`). Aplicar em ordem crescente.
 - Cada arquivo roda numa transacao unica (`BEGIN`/`COMMIT`) e e idempotente: rodar de novo nao altera nada.
+- Toda migracao nova tambem precisa ser idempotente: a janela reaplica a pasta inteira em ordem (`scripts/db/aplicar_migracoes.sh`), entao as ja aplicadas rodam de novo. E deve trazer o script de volta em `rollback/` (plano B do rollback).
 - Nomes de constraints e indices seguem o padrao do Drizzle, para `shared/schema.ts` e banco migrado ficarem iguais (`drizzle-kit push` sobre o banco migrado responde "No changes detected").
 
 ## Arquivos
@@ -23,6 +24,12 @@ psql "$DATABASE_URL" -f scripts/db/contagem_linhas.sql        # antes
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/0001_multiusuario_workspaces.sql
 psql "$DATABASE_URL" -f scripts/db/contagem_linhas.sql        # depois: deve bater com o antes
 psql "$DATABASE_URL" -f scripts/db/verificar_0001.sql         # toda linha "problemas" = 0
+```
+
+Aplicar todas as migracoes da pasta, em ordem, parando no primeiro erro (e o que a janela de producao usa, dentro do container do Postgres; exige `CONFIRMO_BANCO` com o nome do banco):
+```bash
+CONFIRMO_BANCO=<banco> sh scripts/db/aplicar_migracoes.sh migrations            # usa PGUSER/PGDATABASE ou POSTGRES_USER/POSTGRES_DB
+sh scripts/db/aplicar_migracoes.sh migrations --listar                             # so mostra a ordem
 ```
 
 Ensaio completo numa copia (contagem antes, todos os `NNNN_*.sql` em ordem, reaplicacao, contagem depois e verificacoes) num comando: `scripts/db/ensaio/ensaio_migracao.sh` (so aceita banco local).

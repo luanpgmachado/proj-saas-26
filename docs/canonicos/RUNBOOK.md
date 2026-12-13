@@ -59,7 +59,7 @@ Regras da excecao:
   2. Ensaio completo numa copia do banco (Postgres local/descartavel): rodar todos os scripts, conferir contagem de linhas por tabela antes e depois, subir a aplicacao sobre a copia e validar login dos usuarios atuais.
   3. Testes de isolamento entre workspaces verdes (`DEV-438`).
   4. Plano de rollback escrito (restaurar backup) e passo a passo revisado pelo Luan.
-- Execucao (`DEV-442`): janela combinada; aplicar scripts na ordem; redeploy no Coolify.
+- Execucao (`DEV-442`): janela combinada; ordem fixa backup, migracao (todas as pendentes da pasta `migrations/`, em ordem, com `scripts/db/aplicar_migracoes.sh`), `ACCESS_TOKEN_SECRET` no Coolify, redeploy, verificacao. Deploy automatico do Coolify desligado ate a v2.0.0 terminar.
 - Validacao pos-execucao: os dois usuarios atuais entram e veem os mesmos dados; contagens batem com o ensaio; nenhuma linha financeira com `workspaceId` nulo.
 - Registro: resultado do ensaio em `docs/logs/TEST_LOG.md`; execucao em `docs/logs/PDCA_LOG.md`.
 - Passo a passo (backup, ensaio com copia real, janela, validacao e rollback): `docs/MIGRACAO_V2_PRODUCAO.md`.

@@ -1,5 +1,11 @@
 # Registro PDCA
 
+## 2026-12-13 — Roteiro da janela v2.0.0 para todas as migrações pendentes (DEV-439)
+- **Plan:** Pedido de ajuste: reensaiar sobre o `main` com DEV-436/437/438/441, aplicar na janela todas as migrações pendentes da pasta `migrations/` em ordem (para servir à `0003` da DEV-445 depois) e deixar explícita a ordem backup, migração, `ACCESS_TOKEN_SECRET` no Coolify, redeploy, verificação, com rollback de cada etapa. Produção segue na versão anterior com login funcionando, então o deploy do Coolify está manual.
+- **Do:** `scripts/db/aplicar_migracoes.sh` (aplica todos os `NNNN_*.sql` em ordem, para no primeiro erro, exige `CONFIRMO_BANCO`, roda dentro do container). `docs/MIGRACAO_V2_PRODUCAO.md`: seção 0 genérica, janela em 5 etapas com o que fazer se cada uma falhar, tabela de rollback por etapa, plano B com o `0003_down` futuro. `migrations/README.md` (convenção: migração nova idempotente e com script de volta) e linha de execução do RUNBOOK atualizadas.
+- **Check:** Reensaio OK sobre o `main` `04fd975` e testes do script novo (detalhes em `TEST_LOG.md`).
+- **Act:** Deploy de produção só na etapa 4 da janela, depois de `MIGRACOES OK` e da variável salva; deploy automático desligado até a v2.0.0 terminar. A DEV-445 precisa trazer `rollback/0003_*_down.sql` e, se houver, um script de conferência próprio. Luan: repetir o ensaio com o backup real no `main` que for para produção.
+
 ## 2026-12-12 — Ensaio da migração v2.0.0, backup e rollback (DEV-439)
 - **Plan:** Fase 1 da v2.0.0. Preparar backup e restauração do banco de produção, ensaiar a migração completa numa cópia, conferir contagens e a aplicação sobre a cópia, e escrever rollback e passo a passo para o Luan executar a `DEV-442`. Regra: agente não acessa produção; ensaio com dados de teste em Postgres local.
 - **Do:** `docs/MIGRACAO_V2_PRODUCAO.md` (backup pelo container do Coolify, ensaio com a cópia real em Docker local, janela passo a passo, validação, rollback A e B). `scripts/db/ensaio/`: `dados_sinteticos_v1.sql`, `ensaio_migracao.sh` (só banco local) e `smoke_dados.mjs` (o que cada usuário vê, antes e depois). `migrations/rollback/` com os scripts de volta da `0001` e da `0002`. Links no RUNBOOK, INDEX e `migrations/README.md`; `.gitignore` sem dumps; `.gitattributes` com LF para `.sh`.
