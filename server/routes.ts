@@ -360,6 +360,16 @@ async function adminUserDoMembro(req: Request, m: MembroDoWorkspace) {
 
 const GRUPO_NAO_ENCONTRADO = { error: "Grupo não encontrado" };
 const ERRO_SO_ADMIN_DA_PLATAFORMA = { error: "Só o admin da plataforma pode fazer isso." };
+const ERRO_CONTA_DE_ADMIN_DA_PLATAFORMA = {
+  error: "Só o admin da plataforma pode mudar o email, bloquear ou excluir a conta de outro admin da plataforma.",
+};
+
+// A conta de um admin da plataforma vale fora deste workspace. Quem so gerencia acessos
+// no workspace nao pode trocar o email (o reset de senha iria para o novo endereco),
+// bloquear nem excluir essa conta.
+function protegeContaDeAdminDaPlataforma(req: Request, alvo: { isAdmin: boolean }): boolean {
+  return alvo.isAdmin && !req.authUser!.isAdmin;
+}
 
 // Quantos membros do workspace ficam no grupo Administrador se `semUsuario` sair dele.
 async function membrosAdministradoresRestantes(workspaceId: number, semUsuario: number): Promise<number> {
@@ -531,6 +541,7 @@ router.patch("/admin/users/:id", asyncHandler(async (req, res) => {
     mudancas.name = { de: alvo.name, para: patch.name };
   }
   if (typeof email === "string" && email.trim().toLowerCase() !== alvo.email) {
+    if (protegeContaDeAdminDaPlataforma(req, alvo)) return res.status(403).json(ERRO_CONTA_DE_ADMIN_DA_PLATAFORMA);
     const novoEmail = email.trim().toLowerCase();
     if (await storage.emailEmUsoPorOutro(novoEmail, alvo.id)) {
       return res.status(400).json({ error: "Já existe conta com esse email" });
@@ -600,6 +611,7 @@ router.post("/admin/users/:id/block", asyncHandler(async (req, res) => {
   if (alvo.id === req.userId) {
     return res.status(400).json({ error: "Você não pode bloquear a si mesmo" });
   }
+  if (protegeContaDeAdminDaPlataforma(req, alvo)) return res.status(403).json(ERRO_CONTA_DE_ADMIN_DA_PLATAFORMA);
 
   if (alvo.status !== "blocked") {
     await storage.setUserStatus(alvo.id, "blocked");
@@ -654,6 +666,7 @@ router.delete("/admin/users/:id", asyncHandler(async (req, res) => {
   if (alvo.id === req.userId) {
     return res.status(400).json({ error: "Você não pode deletar a própria conta" });
   }
+  if (protegeContaDeAdminDaPlataforma(req, alvo)) return res.status(403).json(ERRO_CONTA_DE_ADMIN_DA_PLATAFORMA);
   if (alvo.role === "owner") {
     const membros = await storage.getMembrosDoWorkspace(workspaceDaRequisicao(req));
     if (membros.filter((m) => m.role === "owner").length <= 1) {

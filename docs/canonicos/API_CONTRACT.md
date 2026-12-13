@@ -369,6 +369,7 @@ Auditoria:
 Regras:
 - Toda acao de Acessos e de conta gera linha no `audit_log`. Acoes: `user.invited`, `user.updated`, `user.blocked`, `user.unblocked`, `user.password_reset_sent`, `user.deleted`, `group.created`, `group.updated`, `group.deleted`, `account.deleted`, `workspace.created`.
 - Admin nao bloqueia, nao exclui e nao tira de si mesmo o grupo Administrador.
+- A conta de um admin da plataforma (`isAdmin`) so tem o email trocado, e so e bloqueada ou excluida, por outro admin da plataforma. Quem so tem `access.manage` recebe `403` (a troca de email abriria o reset de senha para outro endereco e daria acesso a conta de admin).
 - Enquanto tiver membros, workspace nao fica sem `owner` nem sem membro no grupo Administrador.
 - Grupo `isSystem` nao pode ser excluido nem renomeado; permissoes do Administrador nao podem ser reduzidas.
 - Grupo com membros nao pode ser excluido.
@@ -377,7 +378,7 @@ Regras:
 
 Erros:
 - `400` payload invalido; e-mail ja cadastrado; permissao fora do catalogo; protecoes acima.
-- `403` sem `access.manage`; `newWorkspaceName` ou `isAdmin` sem ser admin da plataforma.
+- `403` sem `access.manage`; `newWorkspaceName` ou `isAdmin` sem ser admin da plataforma; email, bloqueio ou exclusao da conta de um admin da plataforma por quem nao e admin da plataforma.
 - `404` usuario ou grupo inexistente, de outro workspace ou id invalido.
 - `409` grupo com membros ou grupo `isSystem` na exclusao.
 - `502` convite criado mas e-mail falhou (como hoje).
