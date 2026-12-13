@@ -402,7 +402,7 @@
 - **Plan:** depois do deploy da v2.0.0, o app instalado no iPhone nao mostrava layout de celular. O video citado na issue nao estava anexado; diagnostico feito pelo codigo (viewport ok; diferenca de front v1 -> v2 pequena).
 - **Do:**
   - `client/src/index.css`: campos com 16px abaixo de 768px (o iOS ampliava a pagina ao focar campo de 14px e o PWA ficava ampliado, com rolagem lateral); `text-size-adjust: 100%`.
-  - `Transactions.tsx` e `AnnualView.tsx`: lista em cartoes abaixo de 768px; tabela so a partir de `md`.
+  - `AnnualView.tsx`: lista em cartoes abaixo de 768px; tabela so a partir de `md`. Lancamentos e Recorrencias em cartoes ja vieram do PR #16.
   - `LayoutAplicativo.tsx` + `SeletorCompetenciaCompacto`: competencia na barra do topo do celular em Dashboard, Lancamentos e Recorrencias.
   - `Modal.tsx`: altura maxima dentro da area segura (antes `100vh - 2rem` passava do espaco com notch e barra inferior).
   - Canonico: `UX_BLUEPRINT.md`.
