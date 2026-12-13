@@ -358,7 +358,7 @@ export default function Transactions() {
                               type="checkbox"
                               className="h-5 w-5 accent-primary"
                               checked={!!t.isPaid}
-                              disabled={!!atualizandoPagoPorId[t.id]}
+                              disabled={!podeEditar || !!atualizandoPagoPorId[t.id]}
                               onChange={(e) => aoAlternarPago(t.id, e.target.checked)}
                               aria-label={`Marcar ${t.description} como pago`}
                             />
@@ -369,6 +369,7 @@ export default function Transactions() {
                         <span className="text-xs text-muted-foreground">Entrada</span>
                       )}
                     </div>
+                    {podeEditar ? (
                     <div className="flex items-center gap-1">
                       <button type="button" onClick={() => abrirEditar(t)} className="p-3 rounded-md hover:bg-secondary text-muted-foreground focus-ring" aria-label={`Editar ${t.description}`}>
                         <Pencil className="w-4 h-4" aria-hidden="true" />
@@ -377,6 +378,7 @@ export default function Transactions() {
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
+                    ) : null}
                   </div>
                   {erroPagoPorId[t.id] ? <p className="mt-1 text-[11px] text-destructive">{erroPagoPorId[t.id]}</p> : null}
                 </li>

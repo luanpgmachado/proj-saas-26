@@ -490,6 +490,8 @@ export default function Recurrences() {
                 <span className={["inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium mr-1", rec.status === "active" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"].join(" ")}>
                   {traduzirStatus(rec.status)}
                 </span>
+                {podeEditar ? (
+                <>
                 <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-2.5 rounded-md focus-ring" onClick={() => abrirEdicao(rec)}>Editar</button>
                 {rec.status === "active" ? (
                   <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-2.5 rounded-md focus-ring" onClick={() => alterarStatus(rec.id, "paused")}>Pausar</button>
@@ -497,6 +499,8 @@ export default function Recurrences() {
                   <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-2.5 rounded-md focus-ring" onClick={() => alterarStatus(rec.id, "active")}>Reativar</button>
                 )}
                 <button type="button" className="text-xs font-medium text-destructive px-3 py-2.5 rounded-md focus-ring" onClick={() => setConfirmarDelecao(rec)}>Deletar</button>
+                </>
+                ) : null}
               </div>
             </li>
           ))}
