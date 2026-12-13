@@ -231,7 +231,7 @@ erDiagram
 - access_group_permissions: id, groupId, permission (unico por grupo). Valor vem do catalogo de permissoes.
 - user_access_groups: id, userId, groupId (par unico).
 - refresh_tokens: id, userId, tokenHash (sha-256, unico), familyId, deviceName, expiresAt, lastUsedAt, revokedAt, createdAt. Indices em userId e familyId. SQL versionado: `migrations/0002_refresh_tokens.sql` (`DEV-436`).
-- audit_log: id, workspaceId, actorUserId, action, targetType, targetId, metadata (jsonb, sem segredos), createdAt.
+- audit_log: id, workspaceId, actorUserId, action, targetType, targetId, metadata (jsonb, sem segredos), createdAt. Indice em workspaceId. SQL versionado: `migrations/0003_audit_log.sql` (`DEV-445`). Edicao guarda `metadata.mudancas` com o antes e o depois de cada campo.
 - tokens (existente, convite e reset de senha): sem mudanca. Convite passa a carregar workspace e grupo de destino em colunas novas `workspaceId` (nullable: nulo = criar workspace novo) e `groupId` (nullable), mais `workspaceName` (nullable, nome do workspace novo).
 
 ## Relacoes e cardinalidade
@@ -311,7 +311,8 @@ erDiagram
 - Arquivos (pasta `migrations/`, ver `migrations/README.md`), na ordem:
   - `0001_multiusuario_workspaces.sql` (DEV-435): tabelas `workspaces` e `workspace_members`, `users.status`/`lastLoginAt`, workspace "Familia", vinculo de todos os usuarios atuais, `workspaceId` NOT NULL + FK + indice nas 7 tabelas financeiras. Se nenhum usuario tiver `isAdmin`, o mais antigo vira `owner`.
   - `0002_refresh_tokens.sql` (DEV-436): tabela `refresh_tokens` com indices; nao toca dados existentes.
-  - Grupos iniciais, vinculo aos grupos e `workspaceId`/`groupId` nos convites pendentes ficam no script da DEV-443 (depende das tabelas de grupos).
+  - `0003_audit_log.sql` (DEV-445): tabela `audit_log` com indice em `workspace_id`; FKs com `set null`; nao toca dados existentes. Precisa da 0001 (tabela `workspaces`).
+  - Grupos iniciais, vinculo aos grupos e `workspaceId`/`groupId` nos convites pendentes ficam no script da DEV-443 (depende das tabelas de grupos; numero seguinte na ordem de merge).
 - Verificacao: `scripts/db/contagem_linhas.sql` (antes e depois) e `scripts/db/verificar_0001.sql`.
 
 ## Migracao incremental (dados)

@@ -144,7 +144,7 @@
 - Depois disso, promover outros admins pela propria UI (`/admin/users`, editar, marcar "E admin").
 
 ## 17) Testes automatizados (`npm test`)
-Testes de integracao da API com vitest + supertest (DEV-438). Hoje cobrem o isolamento entre workspaces em todas as rotas financeiras de `server/routes.ts` e o bloqueio de usuario.
+Testes de integracao da API com vitest + supertest (DEV-438). Hoje cobrem o isolamento entre workspaces em todas as rotas financeiras de `server/routes.ts`, o bloqueio de usuario e a governanca de acessos do admin (DEV-445, `tests/acessos-admin.test.ts`, sem enviar e-mail real).
 - Precisam de um banco Postgres **so para testes**: os testes apagam e recriam todas as tabelas a cada execucao.
 - `psql -U postgres -c "CREATE DATABASE financa_test;"` Cria o banco de teste (o nome precisa conter `test`).
 - `$env:TEST_DATABASE_URL="postgres://usuario:senha@localhost:5432/financa_test"` Aponta os testes para ele (bash: `export TEST_DATABASE_URL=...`).

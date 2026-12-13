@@ -4,6 +4,7 @@ import type { Request, Response, NextFunction } from "express";
 import { pool } from "./db";
 import { storage } from "./storage";
 import { verifyAccessToken } from "./accessTokens";
+import type { User } from "@shared/schema";
 
 declare module "express-session" {
   interface SessionData {
@@ -16,6 +17,8 @@ declare global {
     interface Request {
       // Usuario autenticado da requisicao (sessao ou Bearer). Preenchido por requireAuth.
       userId?: number;
+      // Registro do usuario autenticado, lido uma vez por requisicao em requireAuth.
+      authUser?: User;
     }
   }
 }
@@ -65,25 +68,44 @@ export function authenticate(req: Request): number | null {
   return null;
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
-  if (!authenticate(req)) {
-    return res.status(401).json({ error: "Não autenticado" });
-  }
-  next();
+// Usuario bloqueado perde acesso na hora (DEV-445): a sessao ou o access token que ele
+// ja tinha deixa de valer na requisicao seguinte, sem esperar expirar.
+export const ERRO_BLOQUEADO = { error: "Acesso bloqueado. Fale com o administrador." };
+
+export function estaBloqueado(user: Pick<User, "status">): boolean {
+  return user.status === "blocked";
 }
 
-export async function requireAdmin(req: Request, res: Response, next: NextFunction) {
+// Autentica e confere o usuario no banco: excluido = 401, bloqueado = 403.
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const userId = authenticate(req);
   if (!userId) {
     return res.status(401).json({ error: "Não autenticado" });
   }
   try {
-    const user = await storage.getUserById(userId);
-    if (!user?.isAdmin) {
-      return res.status(403).json({ error: "Acesso restrito a administradores" });
+    if (!req.authUser) {
+      const user = await storage.getUserById(userId);
+      if (!user) return res.status(401).json({ error: "Não autenticado" });
+      req.authUser = user;
+    }
+    if (estaBloqueado(req.authUser)) {
+      return res.status(403).json(ERRO_BLOQUEADO);
     }
     next();
   } catch (err) {
     next(err);
   }
+}
+
+// Gestao de acessos (`access.manage`). Ponte ate a DEV-443: enquanto nao existem grupos
+// e permissoes, so o admin da plataforma (`isAdmin`) tem `access.manage`. Roda depois
+// de requireAuth.
+export function requireAccessManage(req: Request, res: Response, next: NextFunction) {
+  if (!req.authUser) {
+    return res.status(401).json({ error: "Não autenticado" });
+  }
+  if (!req.authUser.isAdmin) {
+    return res.status(403).json({ error: "Você não tem permissão para esta ação." });
+  }
+  next();
 }
