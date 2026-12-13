@@ -18,7 +18,10 @@ import {
   reserveContributions,
   investments,
   investmentContributions,
+  userAccessGroups,
 } from "@shared/schema";
+import { criarGruposIniciais } from "../../server/storage";
+import { GRUPO_ADMINISTRADOR, GRUPO_MEMBRO } from "@shared/permissoes";
 
 // Segunda guarda, ja dentro do worker: o pool de server/db.ts precisa estar no banco de teste.
 urlBancoDeTeste();
@@ -43,6 +46,9 @@ const TABELAS = [
   "payment_methods",
   "categories",
   "tokens",
+  "user_access_groups",
+  "access_group_permissions",
+  "access_groups",
   "workspace_members",
   "users",
   "workspaces",
@@ -59,20 +65,35 @@ export async function encerrarBanco() {
   await pool.end();
 }
 
-async function criarUsuario(email: string, name: string, workspaceId: number, role: "owner" | "member") {
+/** Grupos iniciais (Administrador, Membro, Leitor) do workspace: nome -> id. */
+export async function gruposIniciais(workspaceId: number) {
+  return db.transaction((tx) => criarGruposIniciais(tx, workspaceId));
+}
+
+/** Usuario no workspace, nos grupos indicados (DEV-443). */
+export async function criarUsuario(
+  email: string,
+  name: string,
+  workspaceId: number,
+  role: "owner" | "member",
+  groupIds: number[],
+) {
   hashSenha ??= await hashPassword(SENHA);
   const [user] = await db.insert(users).values({ email, name, passwordHash: hashSenha }).returning();
   await db.insert(workspaceMembers).values({ workspaceId, userId: user.id, role });
+  for (const groupId of groupIds) {
+    await db.insert(userAccessGroups).values({ userId: user.id, groupId });
+  }
   return user;
 }
 
 /**
  * Dois lares:
- * - workspace A: usuarios A (owner) e A2 (member, o "casal" que ve os mesmos dados);
- * - workspace B: usuario B.
+ * - workspace A: usuarios A (owner, grupo Administrador) e A2 (member, grupo Membro, o
+ *   "casal" que ve os mesmos dados);
+ * - workspace B: usuario B (owner, grupo Administrador).
  * Os dados financeiros de A sao gravados direto no banco, no workspace A, para que
- * os testes de B nao dependam da criacao via API (que hoje recusa com mais de um
- * workspace, ver storage.getWorkspacePadraoId).
+ * os testes de B nao dependam da criacao via API.
  */
 export async function montarCenario() {
   await limparBanco();
@@ -80,9 +101,13 @@ export async function montarCenario() {
   const [wsA] = await db.insert(workspaces).values({ name: "Casa A" }).returning();
   const [wsB] = await db.insert(workspaces).values({ name: "Casa B" }).returning();
 
-  const usuarioA = await criarUsuario("a@teste.local", "Usuário A", wsA.id, "owner");
-  const usuarioA2 = await criarUsuario("a2@teste.local", "Usuário A2", wsA.id, "member");
-  const usuarioB = await criarUsuario("b@teste.local", "Usuário B", wsB.id, "owner");
+  // Grupos iniciais em cada workspace: donos no Administrador, A2 no Membro.
+  const gruposA = await gruposIniciais(wsA.id);
+  const gruposB = await gruposIniciais(wsB.id);
+
+  const usuarioA = await criarUsuario("a@teste.local", "Usuário A", wsA.id, "owner", [gruposA[GRUPO_ADMINISTRADOR]]);
+  const usuarioA2 = await criarUsuario("a2@teste.local", "Usuário A2", wsA.id, "member", [gruposA[GRUPO_MEMBRO]]);
+  const usuarioB = await criarUsuario("b@teste.local", "Usuário B", wsB.id, "owner", [gruposB[GRUPO_ADMINISTRADOR]]);
 
   const [categoria] = await db
     .insert(categories)
@@ -152,6 +177,8 @@ export async function montarCenario() {
   return {
     wsA,
     wsB,
+    gruposA,
+    gruposB,
     usuarioA,
     usuarioA2,
     usuarioB,

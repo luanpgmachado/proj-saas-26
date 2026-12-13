@@ -12,7 +12,7 @@
 # Uso (na raiz do repositorio, ou dentro do container com o repo montado):
 #   ENSAIO_COPIA_LOCAL=1 bash scripts/db/ensaio/ensaio_migracao.sh "postgres://postgres@localhost:5432/ensaio" [pasta_saida]
 #
-# Saida: pasta com contagem_antes.txt, contagem_depois.txt, verificar_0001.txt,
+# Saida: pasta com contagem_antes.txt, contagem_depois.txt, verificar_0001.txt, verificar_0004.txt,
 # schema_antes.sql, schema_depois.sql e ensaio.log. Codigo 0 = ensaio OK.
 # =============================================================================
 set -euo pipefail
@@ -86,12 +86,20 @@ else
   falha "contagens diferentes antes/depois (ver $LOG)"
 fi
 
-log "5/7 Verificacoes da 0001 (toda linha 'problemas' = 0)"
+log "5/7 Verificacoes da 0001 e da 0004 (toda linha 'problemas' = 0)"
 "${PSQL[@]}" -At -F '|' -f "$RAIZ/scripts/db/verificar_0001.sql" > "$SAIDA/verificar_0001.txt"
 cat "$SAIDA/verificar_0001.txt" | tee -a "$LOG"
 # As 5 primeiras linhas sao as verificacoes; as demais, o resumo por workspace.
 PROBLEMAS="$(head -n 5 "$SAIDA/verificar_0001.txt" | awk -F'|' '$2 != 0' )"
 [ -z "$PROBLEMAS" ] || falha "verificacao com problemas: $PROBLEMAS"
+# Verificacoes da 0004 (grupos de acesso, DEV-443), quando a migracao esta na pasta.
+if [ -f "$RAIZ/migrations/0004_grupos_de_acesso.sql" ]; then
+  "${PSQL[@]}" -At -F '|' -f "$RAIZ/scripts/db/verificar_0004.sql" > "$SAIDA/verificar_0004.txt"
+  cat "$SAIDA/verificar_0004.txt" | tee -a "$LOG"
+  # As 7 primeiras linhas sao as verificacoes; as demais, o resumo por grupo.
+  PROBLEMAS="$(head -n 7 "$SAIDA/verificar_0004.txt" | awk -F'|' '$2 != 0' )"
+  [ -z "$PROBLEMAS" ] || falha "verificacao da 0004 com problemas: $PROBLEMAS"
+fi
 
 log "6/7 Tabelas novas"
 WS="$("${PSQL[@]}" -At -c "select count(*) from workspaces")"

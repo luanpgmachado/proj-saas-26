@@ -338,16 +338,17 @@ Erros:
 ### Acessos (somente `access.manage`)
 Todas as rotas abaixo exigem `access.manage` e atuam so no workspace de quem chama.
 
-> Estado em 2026-12-13 (`DEV-445`, antes da `DEV-443`): ate os grupos existirem, `access.manage` = admin da plataforma (`isAdmin`), em `requireAccessManage` (`server/auth.ts`). Implementado: listar usuarios e convites pendentes, convidar, editar (`name`, `email`, `role`, `isAdmin`), bloquear, desbloquear, reset de senha, excluir e trilha de auditoria. Chegam com a `DEV-443`: `groupIds` no AdminUser e no PATCH (hoje o PATCH com `groupIds` responde `400`), `groupId` no convite e no PendingInvite (hoje ignorado), `newWorkspaceName` (hoje `400`), rotas de grupos e permissoes, e a regra "membro no grupo Administrador" (hoje vale "nao tira o proprio admin"). `DELETE /api/auth/me` (conta) fica fora da `DEV-445`. `isAdmin` (admin da plataforma) e o unico que pode convidar para um workspace novo; gerir outro workspace fica fora da v2.0.0.
+> Estado em 2026-12-13 (`DEV-443`): `access.manage` e as permissoes financeiras vem dos grupos do usuario no workspace (`requirePermission` em `server/auth.ts`, conferido em toda rota). `isAdmin` (admin da plataforma) nao da permissao sozinho: e o unico que pode convidar para um workspace novo e mudar `isAdmin`; gerir outro workspace fica fora da v2.0.0. `DELETE /api/auth/me` (conta) ainda nao implementado.
 Caminhos `/api/admin/users` existentes sao mantidos e estendidos.
 
 Usuarios:
 - GET `/api/admin/users` -> AdminUser[]
 - GET `/api/admin/invites` -> PendingInvite[]
-- POST `/api/admin/users/invite` body `{ email, groupId, newWorkspaceName? }` -> `{ success: true }`
-  - Sem `newWorkspaceName`: convida para o workspace do admin, no grupo `groupId`.
+- POST `/api/admin/users/invite` body `{ email, groupId?, newWorkspaceName? }` -> `{ success: true }`
+  - Sem `newWorkspaceName`: convida para o workspace do admin, no grupo `groupId` (grupo do workspace; sem `groupId`, grupo Membro). Se o grupo for excluido antes do resgate, a conta entra no Membro.
   - Com `newWorkspaceName` (so `isAdmin`): o convidado vira `owner` de um workspace novo, no grupo Administrador; `groupId` e ignorado.
 - PATCH `/api/admin/users/{id}` body `{ name?, email?, groupIds?, role?, isAdmin? }` -> AdminUser
+  - `groupIds`: lista com ao menos um grupo, todos do workspace; substitui os grupos do usuario.
   - `role`: `owner` | `member` (posse do workspace; permite transferir a posse).
   - `isAdmin` so pode ser alterado por `isAdmin`.
 - POST `/api/admin/users/{id}/block` -> AdminUser (status `blocked`, revoga sessoes e refresh tokens; repetir nao gera nova linha na trilha)
@@ -368,14 +369,16 @@ Auditoria:
 Regras:
 - Toda acao de Acessos e de conta gera linha no `audit_log`. Acoes: `user.invited`, `user.updated`, `user.blocked`, `user.unblocked`, `user.password_reset_sent`, `user.deleted`, `group.created`, `group.updated`, `group.deleted`, `account.deleted`, `workspace.created`.
 - Admin nao bloqueia, nao exclui e nao tira de si mesmo o grupo Administrador.
+- A conta de um admin da plataforma (`isAdmin`) so tem o email trocado, e so e bloqueada ou excluida, por outro admin da plataforma. Quem so tem `access.manage` recebe `403` (a troca de email abriria o reset de senha para outro endereco e daria acesso a conta de admin).
 - Enquanto tiver membros, workspace nao fica sem `owner` nem sem membro no grupo Administrador.
 - Grupo `isSystem` nao pode ser excluido nem renomeado; permissoes do Administrador nao podem ser reduzidas.
 - Grupo com membros nao pode ser excluido.
-- Permissao fora do catalogo responde `400`.
+- Permissao fora do catalogo responde `400`. Nome de grupo e unico no workspace (`400` se repetido).
+- `permissions` enviada e normalizada: sem repeticao, na ordem do catalogo, e `<recurso>.write` traz junto `<recurso>.read`.
 
 Erros:
 - `400` payload invalido; e-mail ja cadastrado; permissao fora do catalogo; protecoes acima.
-- `403` sem `access.manage`; `newWorkspaceName` ou `isAdmin` sem ser admin da plataforma.
+- `403` sem `access.manage`; `newWorkspaceName` ou `isAdmin` sem ser admin da plataforma; email, bloqueio ou exclusao da conta de um admin da plataforma por quem nao e admin da plataforma.
 - `404` usuario ou grupo inexistente, de outro workspace ou id invalido.
 - `409` grupo com membros ou grupo `isSystem` na exclusao.
 - `502` convite criado mas e-mail falhou (como hoje).

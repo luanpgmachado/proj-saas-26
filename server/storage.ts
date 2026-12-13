@@ -14,6 +14,9 @@ import {
   workspaces,
   workspaceMembers,
   auditLog,
+  accessGroups,
+  accessGroupPermissions,
+  userAccessGroups,
   type Category,
   type InsertCategory,
   type PaymentMethod,
@@ -39,11 +42,13 @@ import {
   type Token,
   type InsertToken,
   type InsertAuditLogEntry,
+  type Workspace,
 } from "@shared/schema";
+import { GRUPOS_INICIAIS, GRUPO_ADMINISTRADOR, GRUPO_MEMBRO, normalizarPermissoes } from "@shared/permissoes";
 import { db, pool } from "./db";
-import { eq, and, gte, gt, lt, lte, isNotNull, isNull, inArray, desc, ne } from "drizzle-orm";
+import { eq, and, gte, gt, lt, lte, isNotNull, isNull, inArray, desc, ne, or, count, asc } from "drizzle-orm";
 
-class HttpError extends Error {
+export class HttpError extends Error {
   statusCode: number;
 
   constructor(statusCode: number, message: string) {
@@ -263,18 +268,9 @@ export class DatabaseStorage implements IStorage {
     return vinculo?.workspaceId;
   }
 
-  // Ponte da DEV-435, agora usada so por createUser: usuario novo entra no unico
-  // workspace existente. Com mais de um workspace recusa, para nunca vincular ao
-  // workspace errado. O convite com workspace de destino vem na DEV-443.
-  async getWorkspacePadraoId(): Promise<number> {
-    const existentes = await db.select({ id: workspaces.id }).from(workspaces).orderBy(workspaces.id).limit(2);
-    if (existentes.length === 0) {
-      throw new HttpError(500, "Nenhum workspace cadastrado. Rode a migração 0001 ou o seed.");
-    }
-    if (existentes.length > 1) {
-      throw new HttpError(500, "Há mais de um workspace: o convite ainda não define o workspace de destino (DEV-443).");
-    }
-    return existentes[0].id;
+  async getWorkspace(id: number): Promise<Workspace | undefined> {
+    const [found] = await db.select().from(workspaces).where(eq(workspaces.id, id));
+    return found;
   }
 
   // Referencias cruzadas ficam no mesmo workspace (MODELO_DADOS, Regras de multiusuario).
@@ -982,15 +978,47 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  // Todo usuario novo entra no workspace atual como membro (ponte da DEV-435; o
-  // convite com workspace e grupo de destino vem na DEV-443).
-  async createUser(user: InsertUser): Promise<User> {
-    const workspaceId = await this.getWorkspacePadraoId();
+  // Usuario novo entra num workspace existente, com o papel de posse e os grupos
+  // dados (DEV-443: vem do convite). Tudo numa transacao.
+  async criarUsuarioNoWorkspace(
+    user: InsertUser,
+    workspaceId: number,
+    role: "owner" | "member",
+    groupIds: number[],
+  ): Promise<User> {
     return db.transaction(async (tx) => {
       const [created] = await tx.insert(users).values(user).returning();
-      await tx.insert(workspaceMembers).values({ workspaceId, userId: created.id, role: "member" });
+      await tx.insert(workspaceMembers).values({ workspaceId, userId: created.id, role });
+      if (groupIds.length > 0) {
+        await tx.insert(userAccessGroups).values(groupIds.map((groupId) => ({ userId: created.id, groupId })));
+      }
       return created;
     });
+  }
+
+  // Convite para workspace novo (so admin da plataforma): cria o workspace com os grupos
+  // iniciais e o usuario como owner no grupo Administrador.
+  async criarUsuarioComWorkspaceNovo(user: InsertUser, workspaceName: string): Promise<{ user: User; workspace: Workspace }> {
+    return db.transaction(async (tx) => {
+      const [workspace] = await tx.insert(workspaces).values({ name: workspaceName }).returning();
+      const grupos = await criarGruposIniciais(tx, workspace.id);
+      const [created] = await tx.insert(users).values(user).returning();
+      await tx.insert(workspaceMembers).values({ workspaceId: workspace.id, userId: created.id, role: "owner" });
+      await tx.insert(userAccessGroups).values({ userId: created.id, groupId: grupos[GRUPO_ADMINISTRADOR] });
+      return { user: created, workspace };
+    });
+  }
+
+  // Script de linha de comando (server/scripts/create-user.ts): so funciona com um unico
+  // workspace no banco; o usuario entra como membro no grupo Membro.
+  async createUser(user: InsertUser): Promise<User> {
+    const existentes = await db.select({ id: workspaces.id }).from(workspaces).orderBy(workspaces.id).limit(2);
+    if (existentes.length !== 1) {
+      throw new HttpError(500, "O script de criar usuário exige exatamente um workspace. Use o convite da seção Acessos.");
+    }
+    const workspaceId = existentes[0].id;
+    const grupos = await db.transaction((tx) => criarGruposIniciais(tx, workspaceId));
+    return this.criarUsuarioNoWorkspace(user, workspaceId, "member", [grupos[GRUPO_MEMBRO]]);
   }
 
   async createToken(token: InsertToken): Promise<Token> {
@@ -1093,8 +1121,8 @@ export class DatabaseStorage implements IStorage {
     return Boolean(outro);
   }
 
-  // Convites pendentes (nao usados e nao expirados) feitos por membros do workspace.
-  // O convite ainda nao guarda o workspace de destino (coluna vem na DEV-443).
+  // Convites pendentes (nao usados e nao expirados) para o workspace. Convite para
+  // workspace novo (workspaceId nulo) aparece no workspace de quem convidou.
   async getConvitesPendentes(workspaceId: number): Promise<Token[]> {
     const membros = db
       .select({ userId: workspaceMembers.userId })
@@ -1108,7 +1136,12 @@ export class DatabaseStorage implements IStorage {
           eq(tokens.type, "invite"),
           isNull(tokens.usedAt),
           gt(tokens.expiresAt, new Date()),
-          inArray(tokens.createdByUserId, membros),
+          or(
+            eq(tokens.workspaceId, workspaceId),
+            // Convite antigo (sem workspace gravado) conta para o workspace de quem convidou;
+            // convite para workspace novo nao entra.
+            and(isNull(tokens.workspaceId), isNull(tokens.workspaceName), inArray(tokens.createdByUserId, membros)),
+          ),
         ),
       )
       .orderBy(desc(tokens.createdAt));
@@ -1131,8 +1164,176 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(auditLog.id))
       .limit(limit);
   }
+
+  // ---- Grupos de acesso e permissoes (DEV-443) ----
+
+  // Permissoes efetivas do usuario no workspace: uniao dos grupos dele, com `*.write`
+  // implicando `*.read`. Sem grupo = nenhuma permissao.
+  async getPermissoesNoWorkspace(userId: number, workspaceId: number): Promise<string[]> {
+    const linhas = await db
+      .selectDistinct({ permission: accessGroupPermissions.permission })
+      .from(userAccessGroups)
+      .innerJoin(accessGroups, eq(accessGroups.id, userAccessGroups.groupId))
+      .innerJoin(accessGroupPermissions, eq(accessGroupPermissions.groupId, accessGroups.id))
+      .where(and(eq(userAccessGroups.userId, userId), eq(accessGroups.workspaceId, workspaceId)));
+    return normalizarPermissoes(linhas.map((l) => l.permission));
+  }
+
+  async getGrupos(workspaceId: number): Promise<GrupoDeAcesso[]> {
+    const grupos = await db
+      .select()
+      .from(accessGroups)
+      .where(eq(accessGroups.workspaceId, workspaceId))
+      .orderBy(desc(accessGroups.isSystem), asc(accessGroups.id));
+    if (grupos.length === 0) return [];
+    const ids = grupos.map((g) => g.id);
+    const permissoes = await db
+      .select()
+      .from(accessGroupPermissions)
+      .where(inArray(accessGroupPermissions.groupId, ids));
+    const membros = await db
+      .select({ groupId: userAccessGroups.groupId, total: count() })
+      .from(userAccessGroups)
+      .where(inArray(userAccessGroups.groupId, ids))
+      .groupBy(userAccessGroups.groupId);
+    return grupos.map((g) => ({
+      id: g.id,
+      name: g.name,
+      isSystem: g.isSystem,
+      permissions: normalizarPermissoes(permissoes.filter((p) => p.groupId === g.id).map((p) => p.permission)),
+      memberCount: Number(membros.find((m) => m.groupId === g.id)?.total ?? 0),
+    }));
+  }
+
+  async getGrupo(workspaceId: number, id: number): Promise<GrupoDeAcesso | undefined> {
+    return (await this.getGrupos(workspaceId)).find((g) => g.id === id);
+  }
+
+  async getGrupoPorNome(workspaceId: number, name: string): Promise<GrupoDeAcesso | undefined> {
+    return (await this.getGrupos(workspaceId)).find((g) => g.name === name);
+  }
+
+  async createGrupo(workspaceId: number, name: string, permissions: string[]): Promise<number> {
+    return db.transaction(async (tx) => {
+      const [grupo] = await tx.insert(accessGroups).values({ workspaceId, name }).returning();
+      const lista = normalizarPermissoes(permissions);
+      if (lista.length > 0) {
+        await tx.insert(accessGroupPermissions).values(lista.map((permission) => ({ groupId: grupo.id, permission })));
+      }
+      return grupo.id;
+    });
+  }
+
+  async updateGrupo(workspaceId: number, id: number, patch: { name?: string; permissions?: string[] }): Promise<void> {
+    await db.transaction(async (tx) => {
+      if (patch.name !== undefined) {
+        await tx
+          .update(accessGroups)
+          .set({ name: patch.name })
+          .where(and(eq(accessGroups.id, id), eq(accessGroups.workspaceId, workspaceId)));
+      }
+      if (patch.permissions !== undefined) {
+        await tx.delete(accessGroupPermissions).where(eq(accessGroupPermissions.groupId, id));
+        const lista = normalizarPermissoes(patch.permissions);
+        if (lista.length > 0) {
+          await tx.insert(accessGroupPermissions).values(lista.map((permission) => ({ groupId: id, permission })));
+        }
+      }
+    });
+  }
+
+  async deleteGrupo(workspaceId: number, id: number): Promise<boolean> {
+    const removidos = await db
+      .delete(accessGroups)
+      .where(and(eq(accessGroups.id, id), eq(accessGroups.workspaceId, workspaceId)))
+      .returning();
+    return removidos.length > 0;
+  }
+
+  async nomeDeGrupoEmUso(workspaceId: number, name: string, excetoId?: number): Promise<boolean> {
+    const filtro = excetoId === undefined
+      ? and(eq(accessGroups.workspaceId, workspaceId), eq(accessGroups.name, name))
+      : and(eq(accessGroups.workspaceId, workspaceId), eq(accessGroups.name, name), ne(accessGroups.id, excetoId));
+    const [found] = await db.select({ id: accessGroups.id }).from(accessGroups).where(filtro);
+    return Boolean(found);
+  }
+
+  // Grupos de cada membro do workspace (userId -> groupIds, em ordem de id).
+  async getGruposDosMembros(workspaceId: number): Promise<Map<number, number[]>> {
+    const linhas = await db
+      .select({ userId: userAccessGroups.userId, groupId: userAccessGroups.groupId })
+      .from(userAccessGroups)
+      .innerJoin(accessGroups, eq(accessGroups.id, userAccessGroups.groupId))
+      .where(eq(accessGroups.workspaceId, workspaceId))
+      .orderBy(asc(userAccessGroups.groupId));
+    const mapa = new Map<number, number[]>();
+    for (const l of linhas) {
+      const lista = mapa.get(l.userId) ?? [];
+      lista.push(l.groupId);
+      mapa.set(l.userId, lista);
+    }
+    return mapa;
+  }
+
+  // Troca os grupos do usuario no workspace pelos informados (ja validados pela rota).
+  async setGruposDoUsuario(workspaceId: number, userId: number, groupIds: number[]): Promise<void> {
+    await db.transaction(async (tx) => {
+      const doWorkspace = tx
+        .select({ id: accessGroups.id })
+        .from(accessGroups)
+        .where(eq(accessGroups.workspaceId, workspaceId));
+      await tx
+        .delete(userAccessGroups)
+        .where(and(eq(userAccessGroups.userId, userId), inArray(userAccessGroups.groupId, doWorkspace)));
+      if (groupIds.length > 0) {
+        await tx.insert(userAccessGroups).values(groupIds.map((groupId) => ({ userId, groupId })));
+      }
+    });
+  }
+
+  // Garante os grupos iniciais do workspace (idempotente). Usado pelo seed.
+  async garantirGruposIniciais(workspaceId: number): Promise<Record<string, number>> {
+    return db.transaction((tx) => criarGruposIniciais(tx, workspaceId));
+  }
 }
 
 export type MembroDoWorkspace = User & { role: string };
+
+export type GrupoDeAcesso = {
+  id: number;
+  name: string;
+  isSystem: boolean;
+  permissions: string[];
+  memberCount: number;
+};
+
+type Transacao = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// Cria os grupos iniciais que faltam no workspace (isSystem = true). Permissoes so
+// entram em grupo recem-criado: grupo ja existente (talvez editado) fica como esta.
+// Devolve nome -> id dos tres grupos.
+export async function criarGruposIniciais(tx: Transacao, workspaceId: number): Promise<Record<string, number>> {
+  const ids: Record<string, number> = {};
+  for (const inicial of GRUPOS_INICIAIS) {
+    const [criado] = await tx
+      .insert(accessGroups)
+      .values({ workspaceId, name: inicial.name, isSystem: true })
+      .onConflictDoNothing()
+      .returning();
+    if (criado) {
+      await tx
+        .insert(accessGroupPermissions)
+        .values(inicial.permissions.map((permission) => ({ groupId: criado.id, permission })));
+      ids[inicial.name] = criado.id;
+    } else {
+      const [existente] = await tx
+        .select({ id: accessGroups.id })
+        .from(accessGroups)
+        .where(and(eq(accessGroups.workspaceId, workspaceId), eq(accessGroups.name, inicial.name)));
+      ids[inicial.name] = existente.id;
+    }
+  }
+  return ids;
+}
 
 export const storage = new DatabaseStorage();

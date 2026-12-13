@@ -17,6 +17,7 @@ no `main`, o mesmo passo a passo aplica também, sem mudar nada aqui:
 | `migrations/0001_multiusuario_workspaces.sql` (DEV-435) | `workspaces`, `workspace_members`, `users.status`, `users.last_login_at`, `workspace_id` NOT NULL nas 7 tabelas financeiras; tudo no workspace "Família" | Só preenche `workspace_id`; nenhuma linha some |
 | `migrations/0002_refresh_tokens.sql` (DEV-436) | Tabela `refresh_tokens` | Não |
 | `migrations/0003_audit_log.sql` (DEV-445) | Tabela `audit_log` (trilha de auditoria de acessos) | Não |
+| `migrations/0004_grupos_de_acesso.sql` (DEV-443) | Grupos de acesso e permissões; colunas novas em `tokens` | Só acrescenta: cria os grupos iniciais, põe cada usuário num grupo e preenche o destino dos convites pendentes |
 
 Cada migração roda numa transação única e é idempotente: se der erro no meio, o Postgres desfaz
 aquele arquivo inteiro, e as que já foram aplicadas rodam de novo sem alterar nada. Por isso
@@ -179,6 +180,7 @@ diff /root/migracao-v2/antes.txt /root/migracao-v2/depois.txt && echo "contagens
 docker exec <container-postgres> sh -c "$P -f /tmp/v2/db/verificar_0001.sql"   # 5 primeiras linhas = 0
 ```
 Se a `0003` (ou outra) trouxer um script de conferência próprio em `scripts/db/`, rode também.
+Com a `0004` (DEV-443): `docker exec <container-postgres> sh -c "$P -f /tmp/v2/db/verificar_0004.sql"` (7 primeiras linhas = 0; o resumo mostra os grupos e quantos membros cada um tem).
 
 - **Se parar na `0001`:** a `0001` foi desfeita e o banco está como antes. Volte o app antigo pela
   aba Rollback e me chame.
@@ -260,6 +262,7 @@ Lançamentos feitos entre a migração e o rollback se perdem no plano A.
 Não estão na exceção do RUNBOOK: só com sua aprovação explícita na hora. Rodam na ordem
 **inversa** das migrações aplicadas (veja `aplicar.txt`):
 ```bash
+docker exec <container-postgres> sh -c "$P -f /tmp/v2/migrations/rollback/0004_grupos_de_acesso_down.sql"   # se a 0004 foi aplicada
 docker exec <container-postgres> sh -c "$P -f /tmp/v2/migrations/rollback/0003_audit_log_down.sql"
 docker exec <container-postgres> sh -c "$P -f /tmp/v2/migrations/rollback/0002_refresh_tokens_down.sql"
 docker exec <container-postgres> sh -c "$P -f /tmp/v2/migrations/rollback/0001_multiusuario_workspaces_down.sql"

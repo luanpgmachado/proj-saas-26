@@ -97,15 +97,47 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 }
 
-// Gestao de acessos (`access.manage`). Ponte ate a DEV-443: enquanto nao existem grupos
-// e permissoes, so o admin da plataforma (`isAdmin`) tem `access.manage`. Roda depois
-// de requireAuth.
-export function requireAccessManage(req: Request, res: Response, next: NextFunction) {
-  if (!req.authUser) {
-    return res.status(401).json({ error: "Não autenticado" });
+// ---- Permissoes (DEV-443) ----
+// O usuario recebe permissoes so pelos grupos a que pertence no workspace dele
+// (catalogo em shared/permissoes.ts). `isAdmin` e admin da plataforma: so ele convida
+// para um workspace novo; nao da permissao por si. Rodam depois de requireAuth e de
+// resolverWorkspace (server/workspace.ts).
+
+export const ERRO_SEM_PERMISSAO = { error: "Você não tem permissão para esta ação." };
+
+declare global {
+  namespace Express {
+    interface Request {
+      // Permissoes efetivas no workspace, lidas uma vez por requisicao.
+      permissoes?: string[];
+    }
   }
-  if (!req.authUser.isAdmin) {
-    return res.status(403).json({ error: "Você não tem permissão para esta ação." });
+}
+
+export async function permissoesDaRequisicao(req: Request): Promise<string[]> {
+  if (req.permissoes) return req.permissoes;
+  if (req.userId === undefined || req.workspaceId === undefined) {
+    // Rota protegida registrada antes de requireAuth/resolverWorkspace: erro de programacao.
+    throw new Error("permissao verificada antes de autenticar e resolver o workspace");
   }
-  next();
+  req.permissoes = await storage.getPermissoesNoWorkspace(req.userId, req.workspaceId);
+  return req.permissoes;
+}
+
+export type MiddlewareDePermissao = ((req: Request, res: Response, next: NextFunction) => void) & {
+  // Lido pelo teste que confere que toda rota protegida declara a permissao.
+  permissoesExigidas: readonly string[];
+};
+
+// Exige todas as permissoes informadas. Sem alguma delas: 403.
+export function requirePermission(...exigidas: string[]): MiddlewareDePermissao {
+  const middleware = (req: Request, res: Response, next: NextFunction) => {
+    permissoesDaRequisicao(req)
+      .then((permissoes) => {
+        if (exigidas.every((p) => permissoes.includes(p))) return next();
+        res.status(403).json(ERRO_SEM_PERMISSAO);
+      })
+      .catch(next);
+  };
+  return Object.assign(middleware, { permissoesExigidas: exigidas });
 }
