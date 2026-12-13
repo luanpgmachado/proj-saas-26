@@ -230,7 +230,7 @@ erDiagram
 - access_groups: id, workspaceId, name (unico por workspace), isSystem (grupos iniciais nao podem ser excluidos), createdAt.
 - access_group_permissions: id, groupId, permission (unico por grupo). Valor vem do catalogo de permissoes.
 - user_access_groups: id, userId, groupId (par unico).
-- refresh_tokens: id, userId, tokenHash (sha-256, unico), familyId, deviceName, expiresAt, lastUsedAt, revokedAt, createdAt.
+- refresh_tokens: id, userId, tokenHash (sha-256, unico), familyId, deviceName, expiresAt, lastUsedAt, revokedAt, createdAt. Indices em userId e familyId. SQL versionado: `migrations/0002_refresh_tokens.sql` (`DEV-436`).
 - audit_log: id, workspaceId, actorUserId, action, targetType, targetId, metadata (jsonb, sem segredos), createdAt.
 - tokens (existente, convite e reset de senha): sem mudanca. Convite passa a carregar workspace e grupo de destino em colunas novas `workspaceId` (nullable: nulo = criar workspace novo) e `groupId` (nullable), mais `workspaceName` (nullable, nome do workspace novo).
 
@@ -275,6 +275,7 @@ erDiagram
 ## Regras de multiusuario (dados)
 - Toda linha financeira pertence a um workspace; nenhuma consulta financeira roda sem filtro por `workspaceId`.
 - `workspaceId` vem do vinculo do usuario autenticado, nunca do corpo da requisicao.
+- Barreira de isolamento (decisao 2026-12-12, DEV-437): filtro na aplicacao, sem RLS no Postgres na v2.0.0. Toda funcao financeira de `server/storage.ts` exige `workspaceId` (o TypeScript nao compila sem ele) e o workspace e resolvido num ponto unico (`server/workspace.ts`); os testes de isolamento (DEV-438) cobrem cada rota. RLS ficou de fora porque o app usa um unico role dono das tabelas (que ignora RLS sem `FORCE ROW LEVEL SECURITY`) e um pool compartilhado: exigiria `SET LOCAL` do workspace numa transacao em toda requisicao, com risco de configuracao vazar entre conexoes do pool, e politicas tambem para o role `report_readonly`. Reavaliar se surgir acesso ao banco fora do backend ou muitos workspaces.
 - Referencias cruzadas ficam no mesmo workspace (ex: categoria e metodo de um lancamento sao do mesmo workspace do lancamento).
 - Enquanto tiver membros, workspace tem ao menos um `owner` e ao menos um membro no grupo Administrador.
 - Usuario `blocked` nao autentica; ao bloquear, sessoes e refresh tokens do usuario sao revogados.
@@ -309,6 +310,7 @@ erDiagram
 - Aceite: contagem de linhas por tabela igual antes e depois; nenhuma linha financeira com `workspaceId` nulo.
 - Arquivos (pasta `migrations/`, ver `migrations/README.md`), na ordem:
   - `0001_multiusuario_workspaces.sql` (DEV-435): tabelas `workspaces` e `workspace_members`, `users.status`/`lastLoginAt`, workspace "Familia", vinculo de todos os usuarios atuais, `workspaceId` NOT NULL + FK + indice nas 7 tabelas financeiras. Se nenhum usuario tiver `isAdmin`, o mais antigo vira `owner`.
+  - `0002_refresh_tokens.sql` (DEV-436): tabela `refresh_tokens` com indices; nao toca dados existentes.
   - Grupos iniciais, vinculo aos grupos e `workspaceId`/`groupId` nos convites pendentes ficam no script da DEV-443 (depende das tabelas de grupos).
 - Verificacao: `scripts/db/contagem_linhas.sql` (antes e depois) e `scripts/db/verificar_0001.sql`.
 

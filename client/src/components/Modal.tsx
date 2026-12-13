@@ -63,7 +63,7 @@ export default function Modal({ aoFechar, rotulo, largura = "max-w-[600px]", chi
   }, []);
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={aoFechar}>
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-safe-4" onClick={aoFechar}>
       <div
         ref={dialogoRef}
         role="dialog"

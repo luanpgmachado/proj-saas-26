@@ -6,6 +6,37 @@
 - **Check:** Ensaio completo OK (detalhes em `TEST_LOG.md`): contagens iguais, verificações em zero, schema igual ao Drizzle, os dois usuários veem os mesmos dados na v1 e na v2, rollback A e B testados. A `0002` veio da branch do PR #10, ainda aberto.
 - **Act:** Achado: o código do `main` (desde o PR #11) não sobe sem a migração; não fazer Redeploy de produção antes da janela e conferir se o Coolify faz deploy automático. Luan: repetir o ensaio com o backup real, revisar o passo a passo e executar a `DEV-442`. Plano B do rollback fora da exceção do RUNBOOK: só com aprovação na hora. Migrações das Fases seguintes (`DEV-443`, `DEV-445`) entram no mesmo roteiro quando existirem.
 
+## 2026-12-12 — PWA no iPhone: manifest, ícones, tela cheia e área segura (DEV-441)
+- **Plan:** Fase 4 da v2.0.0 (`P-DEV-9`), papel Frontend. Alvo em `UX_BLUEPRINT.md` (seção "PWA no iPhone"). Sem mudança no `server/` nem no contrato da API. A CSP atual (`default-src 'self'`, `script-src 'self'`) já cobre manifest e service worker do mesmo domínio. Fora do escopo: login persistente por token (`DEV-444`) e a dica discreta de instalação no login (opcional no blueprint).
+- **Do:**
+  - `client/public/manifest.webmanifest`: nome "Finança Familiar", nome curto "Finanças", `display: standalone`, `theme_color` `#2563eb` (= `--brand`, `221 83% 53%`), fundo `#f8fafc`, ícones 192, 512 (também `maskable`) e 180.
+  - Ícones PNG em `client/public/icons/` (mesmo desenho do favicon, quadrado sem transparência), gerados por `scripts/pwa/gerar-icones.py` a partir de `scripts/pwa/icone.svg`.
+  - `client/index.html`: `viewport-fit=cover`, `apple-touch-icon`, `apple-mobile-web-app-capable`, título "Finanças", status bar `default` (texto escuro legível sobre o fundo claro), link do manifest.
+  - `client/public/sw.js` + `client/src/lib/registrarServiceWorker.ts` (só no build de produção): cache só de `/assets/*` e `/icons/*`; navegação sempre pela rede, com a casca salva só sem internet; `/api` nunca interceptado.
+  - Área segura: utilitários `pt/pb/pl/pr-safe`, `pb-safe-12` e `p-safe-4` em `index.css`; aplicados na barra do topo mobile, gaveta/sidebar, fim do conteúdo, modal e telas de login/convite/senha.
+  - `README.md`: passo a passo de instalação no iPhone. `UX_BLUEPRINT.md`: regra do service worker sem dados financeiros.
+- **Check:** `npx tsc --noEmit -p tsconfig.json` sem erros; `npm run build` OK. Build servido localmente com a mesma CSP: manifest com `application/manifest+json`, ícones com tamanho certo, `sw.js` válido, nenhuma falha nos critérios de instalabilidade (checagem por script). Lighthouse não rodou: não há navegador no ambiente da nuvem, e o Lighthouse atual (12+) não tem mais a categoria PWA.
+- **Act:** Teste real no iPhone fica com o Luan (passo a passo no PR). `DEV-444` (login persistente) segue bloqueada por esta.
+
+## 2026-12-12 — Login por token: access curto, refresh rotativo e requireAuth com Bearer (DEV-436)
+- **Plan:** Fase 2 da v2.0.0. Contrato já descrito pela `DEV-434` em `API_CONTRACT.md` ("Auth por token") e `MODELO_DADOS.md` (`refresh_tokens`). Risco principal: não quebrar o login por cookie do web. `DEV-435` corre em paralelo e também mexe em `shared/schema.ts`; mudança no schema limitada à tabela nova.
+- **Do:**
+  - `shared/schema.ts`: tabela `refresh_tokens` (hash sha-256 único, `familyId`, `deviceName`, `expiresAt`, `lastUsedAt`, `revokedAt`), índices em `userId` e `familyId`, cascade ao excluir usuário.
+  - `migrations/0002_refresh_tokens.sql`: SQL versionado e idempotente, nomes iguais aos do drizzle. Não executado em produção.
+  - `server/accessTokens.ts`: access token JWT HS256 de 15 min com `crypto` (sem dependência nova). Segredo `ACCESS_TOKEN_SECRET` (mín. 32 caracteres) ou, na falta, derivado do `SESSION_SECRET`.
+  - `server/refreshTokens.ts`: emissão, rotação atômica (uma requisição concorrente vence), reuso revoga a família, logout idempotente, revogação por usuário.
+  - `server/auth.ts`: `requireAuth`/`requireAdmin` aceitam sessão ou `Authorization: Bearer` e expõem `req.userId`; com `Authorization`, só o Bearer vale.
+  - `server/routes.ts`: `POST /api/auth/mobile/login|refresh|logout` (login com o mesmo rate limit do web); `/auth/me` aceita Bearer; leituras de `req.session.userId` migradas para `req.userId`; reset de senha revoga refresh tokens.
+  - Canônicos: `API_CONTRACT.md` (precedência do Bearer, concorrência, logout idempotente, `no-store`, campos atuais de `user`), `MODELO_DADOS.md` (índices e script), `RUNBOOK.md` (nome do segredo).
+- **Check:** `scripts/tests/auth-token-e2e.mjs` com 50 verificações em Postgres 16 local e descartável: web por cookie sem mudança, TokenPair, Bearer em rota comum e admin, token adulterado/expirado/de outro segredo recusado, rotação, reuso revoga a família sem afetar outro dispositivo, corrida de refresh, logout, refresh expirado, reset de senha e exclusão de usuário revogam, rate limit. `drizzle-kit push` sobre o banco com o SQL aplicado: "No changes detected". `tsc` server e client e `npm run build` OK.
+- **Act:** Pendências: definir `ACCESS_TOKEN_SECRET` no Coolify antes do deploy; aplicar o SQL em produção só na execução da migração (`DEV-439`/`DEV-442`, pelo Luan). Quando a `DEV-435` entrar: `mobile/login` também atualiza `lastLoginAt` e recusa usuário `blocked`; bloqueio revoga refresh tokens (`revokeAllRefreshTokensForUser`). `DEV-444`: cliente serializa o refresh.
+
+## 2026-12-12 — Testes de isolamento entre workspaces (DEV-438)
+- **Plan:** Fase 1 da v2.0.0. `npm test` com vitest + supertest que falha se alguma rota financeira vazar dado entre workspaces, mais os testes de usuário bloqueado. Base: `API_CONTRACT.md` ("Autenticacao, escopo e permissoes": outro workspace → 404, referência cruzada → 400, `workspaceId` do corpo ignorado, bloqueado → 403 em rota protegida e no login). O escopo por workspace em si é da `DEV-437`; o bloqueio pela rota de admin é da `DEV-445`.
+- **Do:** `vitest` e `supertest` como devDependencies; scripts `npm test` e `npm run test:watch`. App Express extraído para `server/app.ts` (sem `listen`), `server/index.ts` só sobe a porta. Banco de teste isolado via `TEST_DATABASE_URL` com guardas (nome com `test`, nunca `NODE_ENV=production`, nunca igual a `DATABASE_URL`/`REPLIT_DB_URL`); schema recriado por `drizzle-kit push` só no banco de teste. Cenário com workspace A (dois usuários, o casal) e workspace B; dados de A gravados direto no banco. Testes por rota: B não lista, não edita, não apaga (404 e banco intacto), não lê aportes, não aporta, não gera lançamentos da recorrência de A, resumos mensal/anual de B zerados, referências cruzadas → 400, criação de A fica no workspace A mesmo com `workspaceId` de B no corpo. Teste de cobertura lê `routes.ts` e falha se surgir rota financeira sem teste. `docs/USAGE.md` seção 17.
+- **Check:** Em Postgres 16 local descartável: 65 testes, 13 passam (controles: o casal vê os mesmos dados, A vê os próprios valores, 401 sem sessão, cobertura de rotas, A2 não é afetado pelo bloqueio de A, desbloqueio) e 52 falham, como esperado no `main` atual: as consultas não filtram por workspace, a criação via API recusa (500) com mais de um workspace (ponte da DEV-435) e o status `blocked` ainda não é verificado. `tsc` (server e client) e `npm run build` sem erros; `node dist/server.js` sobe e responde.
+- **Act:** Os testes de isolamento ficam verdes com a `DEV-437`; os de bloqueio com a verificação de `status` por requisição e no login (`DEV-437`/`DEV-445`). Quando a `DEV-436` (Bearer) entrar, acrescentar o caso de access token de usuário bloqueado. Verde aqui é pré-requisito da migração em produção (RUNBOOK, `DEV-439`/`DEV-442`).
+
 ## 2026-12-12 — Gráfico de evolução do ano no Panorama Anual (DEV-433)
 - **Plan:** Gráfico simples abaixo da tabela do Panorama Anual com entradas, saídas e saldo por mês, usando `getAnnualSummary` (sem mudança de API). Blueprint atualizado antes do código.
 - **Do:** `client/src/components/GraficoAnual.tsx` (SVG próprio, sem biblioteca nova; cores só por token; saídas hachuradas; saldo em linha; `role="img"` + `aria-label` com melhor/pior mês; estado vazio; sem animação e sem interação) e uso em `AnnualView.tsx`. `UX_BLUEPRINT.md`: seção do Panorama Anual descreve o gráfico.
@@ -335,3 +366,17 @@
   - DEV-436/DEV-443: atualizar `lastLoginAt` no login e barrar usuario `blocked`.
   - DEV-443: grupos iniciais e `workspaceId`/`groupId` nos convites pendentes (script proprio).
   - DEV-439: ensaio sobre copia real do banco de producao.
+
+## 2026-12-12 - DEV-437 - Escopo por workspace em todas as consultas e rotas
+- **Plan:** Fase 1 da v2.0.0, maior risco da release. Resolver o workspace do usuario uma vez por requisicao e filtrar toda leitura, criacao, edicao e exclusao financeira por `workspace_id`; 404 para registro de outro workspace; decidir sobre RLS. Comportamento do casal inalterado. Em paralelo: DEV-436 (PR 10, `requireAuth` com Bearer, preenche `req.userId`) e DEV-438 (testes de isolamento).
+- **Do:**
+  - `server/workspace.ts` (novo): middleware `resolverWorkspace` (usa `req.userId` da DEV-436 quando existir, senao o cookie de sessao; usuario sem vinculo = 403), `workspaceDaRequisicao(req)` e `paraResposta` (tira `workspaceId` das respostas).
+  - `server/storage.ts`: `workspaceId` como primeiro argumento de toda funcao financeira (CRUD, resumos mensal e anual, gasto por categoria, geracao de recorrencias, metas, reserva, investimentos e aportes); update e delete filtram por `id` + `workspace_id`; aportes conferem o pai; categoria, metodo e recorrencia de outro workspace em lancamento ou recorrencia = 400. A ponte `getWorkspacePadraoId` ficou so para `createUser` (convite com workspace de destino e da DEV-443).
+  - `server/routes.ts`: `router.use(resolverWorkspace)` antes das rotas financeiras; toda chamada a storage leva o workspace; respostas financeiras sem `workspaceId`; GET/POST de aportes de meta ou investimento de outro workspace = 404.
+  - Canonicos: `API_CONTRACT.md` (404 de aportes, 403 sem workspace), `MODELO_DADOS.md` (decisao sobre RLS), `RULES.md` (ponto unico de resolucao).
+- **Check:** tsc (client e server), `npm run build`, smoke de isolamento com 3 usuarios em 2 workspaces sobre Postgres local descartavel (59 checagens). Detalhes em `docs/logs/TEST_LOG.md`.
+- **Act / pendencias:**
+  - RLS: decidido nao usar na v2.0.0 (motivo em `MODELO_DADOS.md`). Reavaliar se o banco ganhar acesso fora do backend.
+  - DEV-438: transformar o smoke em testes automatizados (vitest + supertest) por rota.
+  - DEV-443: permissoes por rota usam o mesmo ponto (`server/workspace.ts`) e o convite passa a definir o workspace (tirar a ponte de `createUser`).
+  - `/api/admin/users` ainda lista usuarios de todos os workspaces: escopo de Acessos fica na DEV-443.

@@ -40,7 +40,7 @@ export default function ResetPassword() {
 
   if (tokenValido === false) {
     return (
-      <main className="min-h-screen w-full flex items-center justify-center bg-background px-4">
+      <main className="min-h-screen w-full flex items-center justify-center bg-background p-safe-4">
         <div className="surface-card w-full max-w-[360px] p-6 text-center">
           <p role="alert" className="text-sm text-destructive">Link inválido ou expirado.</p>
         </div>
@@ -50,7 +50,7 @@ export default function ResetPassword() {
 
   if (sucesso) {
     return (
-      <main className="min-h-screen w-full flex items-center justify-center bg-background px-4">
+      <main className="min-h-screen w-full flex items-center justify-center bg-background p-safe-4">
         <div className="surface-card w-full max-w-[360px] p-6 text-center">
           <p className="text-sm text-foreground mb-4">Senha redefinida. Entre com a senha nova.</p>
           <button
@@ -66,7 +66,7 @@ export default function ResetPassword() {
   }
 
   return (
-    <main className="min-h-screen w-full flex items-center justify-center bg-background px-4">
+    <main className="min-h-screen w-full flex items-center justify-center bg-background p-safe-4">
       <form onSubmit={aoSubmeter} className="surface-card w-full max-w-[360px] p-6">
         <h1 className="text-lg font-semibold mb-1">Redefinir senha</h1>
         <p className="text-sm text-muted-foreground mb-6">Escolha uma senha nova.</p>
