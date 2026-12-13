@@ -7,6 +7,8 @@ type ValorContexto = {
   entrar: (email: string, senha: string) => Promise<void>;
   entrarComSessaoExistente: (usuario: UsuarioLogado) => void;
   sair: () => Promise<void>;
+  /** Por que a sessao caiu, quando a API disse (ex.: usuario bloqueado). O login mostra. */
+  motivoDaSaida: string | null;
   /**
    * O usuario tem a permissao? Vem de `permissions` do login ou de /api/auth/me (DEV-443).
    * So decide o que mostrar: o backend e a barreira real.
@@ -23,9 +25,13 @@ type Props = {
 export function AuthProvider({ children }: Props) {
   const [usuario, setUsuario] = useState<UsuarioLogado | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const [motivoDaSaida, setMotivoDaSaida] = useState<string | null>(null);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => setUsuario(null));
+    setUnauthorizedHandler((motivo) => {
+      if (motivo) setMotivoDaSaida(motivo);
+      setUsuario(null);
+    });
 
     api
       .me()
@@ -38,10 +44,12 @@ export function AuthProvider({ children }: Props) {
 
   const entrar = async (email: string, senha: string) => {
     const usuarioLogado = await api.login(email, senha);
+    setMotivoDaSaida(null);
     setUsuario(usuarioLogado);
   };
 
   const entrarComSessaoExistente = (usuarioLogado: UsuarioLogado) => {
+    setMotivoDaSaida(null);
     setUsuario(usuarioLogado);
   };
 
@@ -56,8 +64,8 @@ export function AuthProvider({ children }: Props) {
   );
 
   const valor = useMemo<ValorContexto>(
-    () => ({ usuario, carregando, entrar, entrarComSessaoExistente, sair, pode }),
-    [usuario, carregando, pode]
+    () => ({ usuario, carregando, entrar, entrarComSessaoExistente, sair, pode, motivoDaSaida }),
+    [usuario, carregando, pode, motivoDaSaida]
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

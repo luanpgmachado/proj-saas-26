@@ -39,9 +39,10 @@ export type EntradaAuditoria = {
 
 export const MENSAGEM_BLOQUEIO = "Acesso bloqueado. Fale com o administrador.";
 
-let onUnauthorized: (() => void) | null = null;
+// `motivo` vem so quando a API explica a saida (usuario bloqueado); o login mostra o texto.
+let onUnauthorized: ((motivo?: string) => void) | null = null;
 
-export function setUnauthorizedHandler(handler: (() => void) | null) {
+export function setUnauthorizedHandler(handler: ((motivo?: string) => void) | null) {
   onUnauthorized = handler;
 }
 
@@ -66,7 +67,9 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
     err.status = res.status;
     err.body = text;
     // Sem sessao, ou usuario bloqueado no meio do uso: volta ao login.
-    if (res.status === 401 || (res.status === 403 && message === MENSAGEM_BLOQUEIO)) {
+    if (res.status === 403 && message === MENSAGEM_BLOQUEIO) {
+      onUnauthorized?.(message);
+    } else if (res.status === 401) {
       onUnauthorized?.();
     }
     throw err;
