@@ -171,3 +171,22 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Celular (DEV-448): o Safari do iOS amplia a página ao focar campo com fonte
+ * menor que 16px, e no app instalado (PWA) a tela fica ampliada e com rolagem
+ * lateral. Abaixo de 768px os campos usam 16px. Fica fora das camadas do
+ * Tailwind para valer sobre utilitários como text-sm.
+ */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

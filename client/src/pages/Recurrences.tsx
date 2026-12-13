@@ -474,7 +474,35 @@ export default function Recurrences() {
       ) : null}
 
       <div className="surface-card overflow-hidden">
-        <div className="overflow-x-auto relative">
+        <ul className="md:hidden divide-y divide-border" aria-label="Recorrências">
+          {recorrencias.map((rec) => (
+            <li key={rec.id} className={["p-4", rec.status !== "active" ? "opacity-60" : ""].join(" ")}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium break-words">{rec.description}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Dia {rec.dayOfMonth} · {nomeCategoria(rec.categoryId)} · {nomeMetodo(rec.paymentMethodId)}
+                  </p>
+                </div>
+                <p className="shrink-0 tabular-nums font-semibold text-destructive whitespace-nowrap">{formatarMoeda(rec.amountCents)}</p>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-x-1 gap-y-1">
+                <span className={["inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium mr-1", rec.status === "active" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"].join(" ")}>
+                  {traduzirStatus(rec.status)}
+                </span>
+                <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-2.5 rounded-md focus-ring" onClick={() => abrirEdicao(rec)}>Editar</button>
+                {rec.status === "active" ? (
+                  <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-2.5 rounded-md focus-ring" onClick={() => alterarStatus(rec.id, "paused")}>Pausar</button>
+                ) : (
+                  <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-2.5 rounded-md focus-ring" onClick={() => alterarStatus(rec.id, "active")}>Reativar</button>
+                )}
+                <button type="button" className="text-xs font-medium text-destructive px-3 py-2.5 rounded-md focus-ring" onClick={() => setConfirmarDelecao(rec)}>Deletar</button>
+              </div>
+            </li>
+          ))}
+          {recorrencias.length === 0 ? <li className="p-6 text-center text-sm text-muted-foreground">Nenhuma recorrência cadastrada.</li> : null}
+        </ul>
+        <div className="hidden md:block overflow-x-auto relative">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-xs text-muted-foreground uppercase tracking-wider">
