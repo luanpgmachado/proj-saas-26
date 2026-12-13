@@ -316,7 +316,67 @@ export default function Transactions() {
         {listaFiltrada.length === 0 ? (
           <div className="p-6 text-sm text-muted-foreground">Nenhum lançamento encontrado.</div>
         ) : (
-          <div className="overflow-x-auto relative">
+          <>
+          <ul className="md:hidden divide-y divide-border" aria-label="Lançamentos do mês">
+            {listaFiltrada.map((t) => {
+              const pago = t.type === "exit" && !!t.isPaid;
+              const atrasado = t.type === "exit" && !t.isPaid && String(t.date) < hojeISO();
+              return (
+                <li key={t.id} className={["p-4", !pago && atrasado ? "bg-destructive/5" : ""].join(" ")}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium break-words">{t.description}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                        {formatarData(t.date)}
+                        {t.categoryId ? ` · ${nomeCategoriaPorId.get(t.categoryId) ?? "-"}` : ""}
+                        {t.paymentMethodId ? ` · ${nomeMetodoPorId.get(t.paymentMethodId) ?? "-"}` : ""}
+                      </p>
+                    </div>
+                    <p
+                      className={[
+                        "shrink-0 tabular-nums font-semibold whitespace-nowrap",
+                        t.type === "entry" ? "text-success" : "text-destructive",
+                      ].join(" ")}
+                    >
+                      {t.type === "entry" ? "+" : "-"} {formatCurrency(t.amountCents)}
+                    </p>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      {t.type === "exit" ? (
+                        <>
+                          {pago ? <Selo tom="sucesso">Pago</Selo> : atrasado ? <Selo tom="perigo">Atrasado</Selo> : <Selo tom="alerta">Pendente</Selo>}
+                          <label className="inline-flex items-center gap-2 text-xs text-muted-foreground min-h-[44px]">
+                            <input
+                              type="checkbox"
+                              className="h-5 w-5 accent-primary"
+                              checked={!!t.isPaid}
+                              disabled={!!atualizandoPagoPorId[t.id]}
+                              onChange={(e) => aoAlternarPago(t.id, e.target.checked)}
+                              aria-label={`Marcar ${t.description} como pago`}
+                            />
+                            Pago
+                          </label>
+                        </>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Entrada</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button type="button" onClick={() => abrirEditar(t)} className="p-3 rounded-md hover:bg-secondary text-muted-foreground focus-ring" aria-label={`Editar ${t.description}`}>
+                        <Pencil className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <button type="button" onClick={() => setConfirmarExclusao(t.id)} className="p-3 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive focus-ring" aria-label={`Excluir ${t.description}`}>
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                  {erroPagoPorId[t.id] ? <p className="mt-1 text-[11px] text-destructive">{erroPagoPorId[t.id]}</p> : null}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden md:block overflow-x-auto relative">
             <table className="w-full text-sm">
               <caption className="sr-only">Lançamentos do mês</caption>
               <thead>
@@ -443,6 +503,7 @@ export default function Transactions() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
