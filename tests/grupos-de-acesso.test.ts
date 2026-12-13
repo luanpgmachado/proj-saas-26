@@ -309,6 +309,9 @@ describe("grupos do usuário", () => {
 
   it("workspace não fica sem membro no Administrador", async () => {
     const { gruposA } = cenario;
+    // A sem isAdmin, para a regra do ultimo Administrador valer sozinha (a conta de admin da
+    // plataforma tem protecao propria, testada mais abaixo).
+    await db.update(users).set({ isAdmin: false }).where(eq(users.id, cenario.usuarioA.id));
     // A2 ganha um grupo proprio com access.manage e vira dono tambem; A segue o unico Administrador.
     const gestor = await admin.post("/api/admin/groups").send({ name: "Gestor", permissions: ["access.manage"] });
     await admin.patch(`/api/admin/users/${cenario.usuarioA2.id}`).send({ groupIds: [gestor.body.id], role: "owner" });
@@ -331,6 +334,26 @@ describe("grupos do usuário", () => {
     expect((await membro.patch(`/api/admin/users/${cenario.usuarioA2.id}`).send({ isAdmin: true })).status).toBe(403);
     const [a] = await db.select().from(users).where(eq(users.id, cenario.usuarioA.id));
     expect(a.isAdmin).toBe(true);
+  });
+
+  it("gestor local não muda email, não bloqueia e não exclui um admin da plataforma", async () => {
+    await admin.patch(`/api/admin/users/${cenario.usuarioA2.id}`).send({ groupIds: [cenario.gruposA[GRUPO_ADMINISTRADOR]] });
+    const alvo = `/api/admin/users/${cenario.usuarioA.id}`;
+
+    const trocaEmail = await membro.patch(alvo).send({ email: "outro-endereco@example.com" });
+    expect(trocaEmail.status).toBe(403);
+    expect((await membro.post(`${alvo}/block`)).status).toBe(403);
+    expect((await membro.delete(alvo)).status).toBe(403);
+
+    const [a] = await db.select().from(users).where(eq(users.id, cenario.usuarioA.id));
+    expect(a.email).toBe(cenario.usuarioA.email);
+    expect(a.status).toBe("active");
+
+    // O nome continua editável, e o admin da plataforma segue gerindo a conta de quem não é.
+    expect((await membro.patch(alvo).send({ name: "Nome novo" })).status).toBe(200);
+    expect(
+      (await admin.patch(`/api/admin/users/${cenario.usuarioA2.id}`).send({ email: "a2-novo@example.com" })).status,
+    ).toBe(200);
   });
 });
 
