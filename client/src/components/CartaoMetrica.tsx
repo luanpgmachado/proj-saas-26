@@ -2,23 +2,29 @@ import type { ComponentType } from "react";
 
 type TipoVariacao = "positiva" | "negativa" | "neutra";
 
+/** Cor do marcador ao lado do rótulo; o valor fica sempre na cor do texto. */
+type Tom = "entrada" | "saida" | "pago" | "pendente" | "neutro";
+
 type Props = {
   titulo: string;
   valor: string;
   variacao?: string;
   tipoVariacao?: TipoVariacao;
-  Icone: ComponentType<{ className?: string }>;
+  tom?: Tom;
+  /** Mantido por compatibilidade; o cartão não desenha mais ícone (brand LifeStack). */
+  Icone?: ComponentType<{ className?: string }>;
   classIcone?: string;
 };
 
-export function CartaoMetrica({
-  titulo,
-  valor,
-  variacao,
-  tipoVariacao = "neutra",
-  Icone,
-  classIcone,
-}: Props) {
+const corDoMarcador: Record<Tom, string> = {
+  entrada: "bg-success",
+  saida: "bg-destructive",
+  pago: "bg-brand-luminoso",
+  pendente: "bg-destaque",
+  neutro: "bg-muted-foreground",
+};
+
+export function CartaoMetrica({ titulo, valor, variacao, tipoVariacao = "neutra", tom = "neutro" }: Props) {
   const corVariacao =
     tipoVariacao === "positiva"
       ? "text-success"
@@ -28,17 +34,12 @@ export function CartaoMetrica({
 
   return (
     <div className="surface-card p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{titulo}</p>
-          <p className="text-xl xl:text-2xl font-semibold mt-1 tabular-nums [overflow-wrap:anywhere]">{valor}</p>
-          {variacao ? <p className={["text-xs mt-1", corVariacao].join(" ")}>{variacao}</p> : null}
-        </div>
-        <div className={["w-9 h-9 rounded-lg flex items-center justify-center shrink-0", classIcone ?? "bg-muted text-muted-foreground"].join(" ")}>
-          <Icone className="w-4 h-4" aria-hidden="true" />
-        </div>
-      </div>
+      <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+        <span className={["w-2 h-2 rounded-sm shrink-0", corDoMarcador[tom]].join(" ")} aria-hidden="true" />
+        {titulo}
+      </p>
+      <p className="font-display text-2xl font-semibold mt-2 tabular-nums tracking-tight [overflow-wrap:anywhere]">{valor}</p>
+      {variacao ? <p className={["text-xs mt-1", corVariacao].join(" ")}>{variacao}</p> : null}
     </div>
   );
 }
-

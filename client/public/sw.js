@@ -2,7 +2,8 @@
 // - Só arquivos estáticos com hash (/assets/*) e ícones vão para o cache.
 // - /api e qualquer dado financeiro NUNCA passam pelo cache: o service worker nem intercepta.
 // - Navegação vai sempre para a rede; o index.html guardado só é usado sem internet.
-const CACHE = "financa-estaticos-v1";
+// v2: ícones com as cores do brand LifeStack (o nome do ícone não muda, então o cache antigo precisa sair).
+const CACHE = "financa-estaticos-v2";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

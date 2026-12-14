@@ -109,7 +109,7 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
     <aside
       id="menu-principal"
       className={[
-        "flex flex-col bg-sidebar h-screen overflow-x-hidden shrink-0 pt-safe pb-safe pl-safe",
+        "flex flex-col bg-sidebar text-sidebar-foreground h-screen overflow-x-hidden shrink-0 pt-safe pb-safe pl-safe",
         // Mobile: gaveta fora da tela; desktop: sticky ao lado do conteúdo.
         "fixed inset-y-0 left-0 z-40 w-60 transition-transform md:sticky md:top-0 md:translate-x-0 md:z-auto md:transition-smooth",
         gavetaAberta ? "translate-x-0" : "-translate-x-full max-md:invisible",
@@ -118,10 +118,10 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
       aria-label="Menu principal"
     >
       <div className="flex items-center gap-3 px-4 h-16 shrink-0">
-        <Logo />
+        <Logo fundo="escuro" />
         {recolhida ? null : (
           <span className="flex flex-col min-w-0">
-            <span className="font-semibold text-foreground text-sm tracking-tight">Finança Familiar</span>
+            <span className="font-display font-semibold text-sidebar-primary-foreground text-[15px] tracking-tight">Finança Familiar</span>
             {usuario?.workspace ? (
               <span className="text-xs text-sidebar-muted truncate" title={usuario.workspace.name}>
                 {usuario.workspace.name}
@@ -132,7 +132,7 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
         <button
           type="button"
           onClick={() => aoFecharGaveta?.()}
-          className="ml-auto md:hidden w-10 h-10 flex items-center justify-center rounded-md text-muted-foreground hover:bg-secondary focus-ring"
+          className="ml-auto md:hidden w-10 h-10 flex items-center justify-center rounded-md text-sidebar-muted hover:text-sidebar-accent-foreground hover:bg-sidebar-accent focus-ring"
           aria-label="Fechar menu"
         >
           <X className="w-4 h-4" aria-hidden="true" />
@@ -141,10 +141,8 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
           type="button"
           onClick={alternar}
           className={[
-            "ml-auto hidden md:flex items-center justify-center transition-smooth focus-ring shadow-card-sm border",
-            recolhida
-              ? "w-10 h-10 rounded-xl bg-primary/10 border-primary/30 text-primary hover:bg-primary/15"
-              : "w-9 h-9 rounded-md bg-surface border-input text-muted-foreground hover:text-foreground hover:bg-secondary",
+            "ml-auto hidden md:flex items-center justify-center transition-smooth focus-ring rounded-md border border-sidebar-border text-sidebar-muted hover:text-sidebar-accent-foreground hover:bg-sidebar-accent",
+            recolhida ? "w-10 h-10" : "w-9 h-9",
           ].join(" ")}
           aria-label={recolhida ? "Expandir menu lateral" : "Recolher menu lateral"}
           aria-expanded={!recolhida}
@@ -162,7 +160,7 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
         {grupos.map((grupo) => (
           <div key={grupo.titulo}>
             {recolhida ? null : (
-              <p className="px-3 mb-2 text-[11px] font-medium uppercase tracking-wider text-sidebar-muted">
+              <p className="px-3 mb-2 text-xs font-medium text-sidebar-muted">
                 {grupo.titulo}
               </p>
             )}
@@ -195,7 +193,7 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
           <button
             type="button"
             onClick={() => sair()}
-            className="w-8 h-8 shrink-0 flex items-center justify-center rounded-md text-sidebar-muted hover:text-foreground hover:bg-secondary transition-smooth focus-ring"
+            className="w-8 h-8 shrink-0 flex items-center justify-center rounded-md text-sidebar-muted hover:text-sidebar-accent-foreground hover:bg-sidebar-accent transition-smooth focus-ring"
             aria-label="Sair"
           >
             <LogOut className="w-4 h-4" />

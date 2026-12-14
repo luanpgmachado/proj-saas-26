@@ -236,13 +236,13 @@ export default function Transactions() {
 
       <div className="surface-card-sm p-3 mb-4 flex flex-col sm:flex-row items-start sm:items-center gap-5">
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Total Geral</p>
+          <p className="text-xs font-medium text-muted-foreground">Total Geral</p>
           <p className={`text-base font-semibold tabular-nums ${classeTotalGeral}`}>
             {formatCurrency(resumoTotais.totalGeralCents)}
           </p>
         </div>
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Total Pago</p>
+          <p className="text-xs font-medium text-muted-foreground">Total Pago</p>
           <p className="text-base font-semibold tabular-nums text-success">
             {formatCurrency(resumoTotais.totalPagoCents)}
           </p>
@@ -389,7 +389,7 @@ export default function Transactions() {
             <table className="w-full text-sm">
               <caption className="sr-only">Lançamentos do mês</caption>
               <thead>
-                <tr className="text-xs text-muted-foreground uppercase tracking-wider">
+                <tr className="text-xs text-muted-foreground bg-muted/60 border-b border-border">
                   <Th>Data</Th>
                   <Th>Descrição</Th>
                   <Th>Tipo</Th>

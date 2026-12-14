@@ -7,14 +7,6 @@ import { CartaoMetrica } from "../components/CartaoMetrica";
 import ModalLancamento, { type DadosLancamento } from "../components/ModalLancamento";
 import { useCompetenciaMensal } from "../context/CompetenciaMensalContext";
 import { useAuth } from "../context/AuthContext";
-import {
-  TrendingUp,
-  TrendingDown,
-  CheckCircle2,
-  Wallet,
-  Calendar,
-  ArrowUpRight,
-} from "lucide-react";
 
 const formatarMoeda = (centavos: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(centavos / 100);
@@ -22,6 +14,16 @@ const formatarMoeda = (centavos: number) =>
 const formatarDiaMes = (dataISO: string) => {
   const [ano, mes, dia] = dataISO.split("-");
   return `${dia}/${mes}`;
+};
+
+const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+// "2026-12" -> "Dezembro de 2026" (subtítulo da tela: deixa claro qual mês está na tela).
+const formatarMesPorExtenso = (competencia: string) => {
+  const [ano, mes] = competencia.split("-").map(Number);
+  if (!ano || !mes) return "";
+  const texto = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date(ano, mes - 1, 1));
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 };
 
 
@@ -158,7 +160,7 @@ export default function Dashboard() {
     <div>
       <CabecalhoConteudo
         titulo="Dashboard"
-        subtitulo="Visão geral das suas finanças"
+        subtitulo={formatarMesPorExtenso(competenciaMensal)}
         acaoDireita={
           podeEditarLancamentos ? (
             <button
@@ -176,43 +178,39 @@ export default function Dashboard() {
         <CartaoMetrica
           titulo="Entradas"
           valor={formatarMoeda(summary.entriesCents)}
-          variacao="Leitura do mês selecionado"
+          variacao="Tudo o que entrou no mês"
           tipoVariacao="neutra"
-          Icone={TrendingUp}
-          classIcone="bg-success/10 text-success"
+          tom="entrada"
         />
         <CartaoMetrica
           titulo="Saídas"
           valor={formatarMoeda(summary.exitsCents)}
           variacao="Total de despesas do mês"
           tipoVariacao="neutra"
-          Icone={TrendingDown}
-          classIcone="bg-destructive/10 text-destructive"
+          tom="saida"
         />
         <CartaoMetrica
           titulo="Já Pago"
           valor={formatarMoeda(summary.paidExitsCents)}
-          variacao="Saídas liquidadas no mês"
+          variacao="Despesas do mês já quitadas"
           tipoVariacao="neutra"
-          Icone={CheckCircle2}
-          classIcone="bg-success/10 text-success"
+          tom="pago"
         />
         <CartaoMetrica
           titulo="Falta Pagar"
           valor={formatarMoeda(faltaPagarCents)}
-          variacao="Pendências de saída no mês"
+          variacao="Despesas do mês ainda em aberto"
           tipoVariacao="neutra"
-          Icone={Wallet}
-          classIcone="bg-warning/10 text-warning"
+          tom="pendente"
         />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         <div className="lg:col-span-2 surface-card p-6">
-          <h3 className="text-sm font-semibold mb-4">Distribuição por Categoria</h3>
+          <h3 className="text-base font-semibold mb-4">Distribuição por Categoria</h3>
           <div className="h-52 flex items-center justify-center">
             <div className="relative w-44 h-44 rounded-full" style={{ background: segmentos.css }}>
-              <div className="absolute inset-6 rounded-full bg-surface shadow-card-sm" aria-hidden="true" />
+              <div className="absolute inset-7 rounded-full bg-surface" aria-hidden="true" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2 mt-2">
@@ -232,7 +230,7 @@ export default function Dashboard() {
 
         <div className="lg:col-span-3 surface-card p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold">Próximos Vencimentos</h3>
+            <h3 className="text-base font-semibold">Próximos Vencimentos</h3>
             <span className="text-xs text-muted-foreground">
               {pendentes.length === 1 ? "1 pendente" : `${pendentes.length} pendentes`}
               {pendentes.length > proximosVencimentos.length ? ` · mostrando ${proximosVencimentos.length}` : ""}
@@ -247,11 +245,19 @@ export default function Dashboard() {
                 return (
                 <div
                   key={t.id}
-                  className="flex items-center justify-between py-3 group hover:bg-muted/30 -mx-3 px-3 rounded-md transition-smooth border-b border-border last:border-b-0"
+                  className="flex items-center justify-between gap-3 py-3 -mx-3 px-3 rounded-md transition-smooth hover:bg-secondary/60 border-b border-border last:border-b-0"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                      <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+                    {/* Dia do vencimento em destaque, como numa agenda de papel. */}
+                    <div
+                      className={[
+                        "w-10 h-10 rounded-md flex flex-col items-center justify-center shrink-0 leading-none",
+                        vencido ? "bg-destructive/10 text-destructive" : "bg-accent text-accent-foreground",
+                      ].join(" ")}
+                      aria-hidden="true"
+                    >
+                      <span className="font-display text-sm font-semibold tabular-nums">{String(t.date).slice(8, 10)}</span>
+                      <span className="text-[10px] mt-0.5">{MESES_CURTOS[Number(String(t.date).slice(5, 7)) - 1] ?? ""}</span>
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{t.description}</p>
@@ -259,7 +265,7 @@ export default function Dashboard() {
                         {(t.categoryId ? mapaCategoriaPorId.get(t.categoryId) : null) ?? "Sem categoria"} ·{" "}
                         {vencido ? "Venceu" : "Vence"} {formatarDiaMes(t.date)}
                         {vencido ? (
-                          <span className="ml-2 inline-flex items-center rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                          <span className="ml-2 inline-flex items-center rounded-md bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
                             Vencido
                           </span>
                         ) : null}
@@ -275,15 +281,6 @@ export default function Dashboard() {
             )}
           </div>
         </div>
-      </div>
-
-      <div className="surface-card-sm p-4 mt-4 flex items-center gap-3">
-        <div className="w-8 h-8 rounded-lg bg-success/10 flex items-center justify-center shrink-0">
-          <ArrowUpRight className="w-4 h-4 text-success" />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Acompanhe pendências e mantenha o controle do mês com previsibilidade.
-        </p>
       </div>
 
       <ModalLancamento

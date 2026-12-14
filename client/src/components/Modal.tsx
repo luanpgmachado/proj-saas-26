@@ -70,7 +70,7 @@ export default function Modal({ aoFechar, rotulo, largura = "max-w-[600px]", chi
         aria-modal="true"
         aria-label={rotulo}
         tabIndex={-1}
-        className={`surface-card w-full ${largura} max-h-full overflow-y-auto overscroll-contain p-0 outline-none`}
+        className={`surface-card shadow-card-lg w-full ${largura} max-h-full overflow-y-auto overscroll-contain p-0 outline-none`}
         onClick={(e) => e.stopPropagation()}
       >
         {children}

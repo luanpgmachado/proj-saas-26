@@ -9,8 +9,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-AZUL = (37, 99, 235)  # #2563eb = hsl(221 83% 53%), token --brand
-BRANCO = (255, 255, 255)
+VERDE = (14, 77, 69)  # #0E4D45, verde profundo do brand LifeStack (token --brand)
+CLARO = (250, 248, 243)  # #FAF8F3, branco do brand (contorno da casa)
+AMBAR = (217, 142, 18)  # #D98E12, acento do brand (porta)
 DESLOCAMENTO_Y = 1.5  # centraliza a casa na vertical (o favicon tem a casa um pouco acima)
 CONTORNO = [(8, 22), (8, 13.5), (16, 7), (24, 13.5), (24, 22)]
 PORTA = [(12.5, 22), (12.5, 17), (19.5, 17), (19.5, 22)]
@@ -24,15 +25,15 @@ SAIDAS = {"apple-touch-icon.png": 180, "icon-192.png": 192, "icon-512.png": 512}
 def desenhar(tamanho: int) -> Image.Image:
     grande = tamanho * SUPERAMOSTRA
     escala = grande / 32
-    img = Image.new("RGB", (grande, grande), AZUL)
+    img = Image.new("RGB", (grande, grande), VERDE)
     d = ImageDraw.Draw(img)
     largura = round(ESPESSURA * escala)
     raio = largura / 2
-    for caminho in (CONTORNO, PORTA):
+    for caminho, cor in ((CONTORNO, CLARO), (PORTA, AMBAR)):
         pts = [(x * escala, (y + DESLOCAMENTO_Y) * escala) for x, y in caminho]
-        d.line(pts, fill=BRANCO, width=largura, joint="curve")
+        d.line(pts, fill=cor, width=largura, joint="curve")
         for x, y in (pts[0], pts[-1]):  # pontas arredondadas
-            d.ellipse((x - raio, y - raio, x + raio, y + raio), fill=BRANCO)
+            d.ellipse((x - raio, y - raio, x + raio, y + raio), fill=cor)
     return img.resize((tamanho, tamanho), Image.LANCZOS)
 
 

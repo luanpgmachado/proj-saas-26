@@ -509,7 +509,7 @@ export default function Recurrences() {
         <div className="hidden md:block overflow-x-auto relative">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-xs text-muted-foreground uppercase tracking-wider">
+              <tr className="text-xs text-muted-foreground bg-muted/60 border-b border-border">
                 <th scope="col" className="text-left font-medium px-5 py-3">Descrição</th>
                 <th scope="col" className="text-left font-medium px-5 py-3">Categoria</th>
                 <th scope="col" className="text-left font-medium px-5 py-3">Método</th>

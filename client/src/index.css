@@ -1,67 +1,76 @@
-@import "@fontsource-variable/inter";
+/* Fontes do brand LifeStack, servidas pelo próprio app (sem Google Fonts). */
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/public-sans";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  /*
+   * Tokens do brand LifeStack (brand board v1.0). Hex de origem ao lado de cada cor.
+   * Verde profundo domina (marca, ação, menu); âmbar só como acento; papel quente no fundo.
+   */
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
+    --background: 43 41% 97%; /* #FAF8F3 branco do brand */
+    --foreground: 160 16% 11%; /* #17201D preto do brand */
 
     --surface: 0 0% 100%;
-    --surface-foreground: 222 47% 11%;
+    --surface-foreground: 160 16% 11%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 160 16% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 160 16% 11%;
 
-    /* Cor de marca (azul atual), nomeada como token */
-    --brand: 221 83% 53%;
+    /* Cor de marca: verde profundo LifeStack */
+    --brand: 172 69% 18%; /* #0E4D45 */
+    --brand-2: 173 70% 26%; /* #147066, hover e números positivos */
+    --brand-luminoso: 171 50% 48%; /* #3DB8A6, só em fundo escuro ou como marca gráfica */
+    --destaque: 37 85% 46%; /* #D98E12 âmbar: acento, nunca texto em fundo claro */
     --primary: var(--brand);
-    --primary-foreground: 0 0% 100%;
+    --primary-foreground: 43 41% 97%;
 
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 44 28% 92%; /* #F1EEE6 hover neutro */
+    --secondary-foreground: 160 16% 11%;
 
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 38%;
+    --muted: 44 28% 92%;
+    --muted-foreground: 157 8% 39%; /* #5B6B65, 5,3:1 no fundo */
 
-    --accent: 210 40% 96%;
-    --accent-foreground: 222 47% 11%;
+    --accent: 150 27% 91%; /* #E3EFE9 verde claro do brand */
+    --accent-foreground: 172 69% 18%;
 
-    --success: 142 72% 26%;
+    --success: 173 70% 26%; /* #147066, 5,9:1 no branco */
     --success-foreground: 0 0% 100%;
 
-    --destructive: 0 72% 45%;
+    --destructive: 4 76% 40%; /* #B42318, 6,6:1 no branco */
     --destructive-foreground: 0 0% 100%;
 
-    --warning: 30 95% 28%;
+    --warning: 37 85% 29%; /* âmbar escurecido #8A5A0B para texto, 5,9:1 */
     --warning-foreground: 0 0% 100%;
 
-    --border: 220 13% 91%;
-    --input: 214 32% 91%;
-    --ring: 221 83% 53%;
+    --border: 43 22% 87%; /* #E6E2D8 linha de régua */
+    --input: 40 14% 78%;
+    --ring: 173 70% 26%;
 
-    --radius: 0.75rem;
+    --radius: 0.625rem;
 
-    --sidebar-background: 210 40% 96%;
-    --sidebar-foreground: 215 15% 35%;
-    --sidebar-primary: 221 83% 53%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 221 83% 53%;
-    --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 221 83% 53%;
-    --sidebar-muted: 215 15% 38%;
+    /* Menu lateral em verde profundo (assinatura do brand). */
+    --sidebar-background: 172 69% 18%; /* #0E4D45 */
+    --sidebar-foreground: 150 27% 91%; /* #E3EFE9, 8,2:1 */
+    --sidebar-primary: 171 50% 48%; /* #3DB8A6, régua do item ativo */
+    --sidebar-primary-foreground: 43 41% 97%;
+    --sidebar-accent: 173 70% 26%; /* #147066, fundo do item ativo e hover */
+    --sidebar-accent-foreground: 43 41% 97%;
+    --sidebar-border: 173 70% 26%;
+    --sidebar-ring: 171 50% 48%;
+    --sidebar-muted: 163 26% 73%; /* #A9CCC2, 5,6:1 */
 
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-    --shadow-md: 0 0 0 1px rgba(0, 0, 0, 0.03), 0 2px 4px rgba(0, 0, 0, 0.05),
-      0 12px 24px rgba(0, 0, 0, 0.05);
-    --shadow-lg: 0 0 0 1px rgba(0, 0, 0, 0.03), 0 4px 8px rgba(0, 0, 0, 0.08),
-      0 24px 48px rgba(0, 0, 0, 0.08);
+    /* Profundidade só por bordas: sem sombras em camadas. */
+    --shadow-sm: none;
+    --shadow-md: none;
+    --shadow-lg: 0 12px 32px rgba(16, 23, 20, 0.16); /* só modais e gaveta, que flutuam */
   }
 
   html {
@@ -69,15 +78,15 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
-    font-family: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    @apply bg-background text-foreground antialiased font-sans;
+    font-variant-numeric: tabular-nums;
   }
 
   h1,
   h2,
   h3,
   h4 {
-    @apply tracking-tight font-semibold text-foreground;
+    @apply font-display tracking-tight font-semibold text-foreground;
   }
 }
 
@@ -90,16 +99,16 @@
     @apply h-9 px-3;
   }
   .btn-primario {
-    @apply bg-primary text-primary-foreground shadow-card-sm hover:brightness-[0.98];
+    @apply bg-primary text-primary-foreground hover:bg-brand-2;
   }
   .btn-secundario {
-    @apply border border-input bg-surface text-foreground hover:bg-secondary;
+    @apply border border-input bg-surface text-foreground hover:bg-accent hover:border-brand-2/40;
   }
   .btn-perigo {
     @apply border border-input bg-surface text-destructive hover:bg-destructive/10;
   }
   .btn-destrutivo {
-    @apply bg-destructive text-destructive-foreground shadow-card-sm hover:brightness-[0.98];
+    @apply bg-destructive text-destructive-foreground hover:bg-destructive/90;
   }
   .campo {
     @apply h-10 w-full rounded-md border border-input bg-surface px-3 text-sm focus-ring disabled:opacity-60;
@@ -136,20 +145,24 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Cartão = papel branco com régua de 1px; sem sombra (UX_BLUEPRINT, brand LifeStack). */
   .surface-card {
     background: hsl(var(--surface));
-    box-shadow: var(--shadow-md);
+    border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
   }
 
   .surface-card-sm {
     background: hsl(var(--surface));
-    box-shadow: var(--shadow-sm);
-    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+    border-radius: calc(var(--radius) - 2px);
   }
 
+  /* Só cor e opacidade (UX_BLUEPRINT: sem translate nem elevação). */
   .transition-smooth {
-    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
+    transition-property: color, background-color, border-color, opacity, width;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
 
   .focus-ring {

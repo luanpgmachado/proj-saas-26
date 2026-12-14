@@ -1,5 +1,7 @@
 # Sistema de UI (Financa Familiar)
 
+> Atualizado em 2026-12-14: identidade visual segue o brand LifeStack. Paleta, fontes e regras de cartao valem conforme `docs/canonicos/UX_BLUEPRINT.md` (Layout 3.1), que prevalece sobre os nomes de token antigos abaixo.
+
 ## Direcao
 Produto desktop-first, operado como planilha mensal viva. Prioridade maxima: legibilidade, previsibilidade e leitura de numeros (comparacao rapida).
 
