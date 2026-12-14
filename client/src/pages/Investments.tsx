@@ -1,4 +1,5 @@
-import { formatarData } from "../lib/formato";
+import { formatarData, hojeISO } from "../lib/formato";
+import { useAviso } from "../context/AvisoContext";
 import Modal from "../components/Modal";
 import { useState, useEffect } from "react";
 import { api } from "../lib/api";
@@ -30,6 +31,7 @@ type Contribution = {
 
 export default function Investments() {
   const { pode } = useAuth();
+  const { avisar } = useAviso();
   const podeLerReserva = pode("reserve.read");
   const podeEditarReserva = pode("reserve.write");
   const podeLerInvestimentos = pode("investments.read");
@@ -108,7 +110,7 @@ export default function Investments() {
       setModalReserva(false);
       carregarDados();
     } catch (err) {
-      console.error(err);
+      avisar(err instanceof Error ? err.message : "Não foi possível concluir. Tente de novo.", "erro");
     } finally {
       setSalvandoReserva(false);
     }
@@ -123,7 +125,7 @@ export default function Investments() {
       setShowReserveContribs(false);
       carregarDados();
     } catch (err) {
-      console.error(err);
+      avisar(err instanceof Error ? err.message : "Não foi possível concluir. Tente de novo.", "erro");
     } finally {
       setExcluindo(false);
     }
@@ -153,7 +155,7 @@ export default function Investments() {
       setModalInvestimento(false);
       carregarDados();
     } catch (err) {
-      console.error(err);
+      avisar(err instanceof Error ? err.message : "Não foi possível concluir. Tente de novo.", "erro");
     } finally {
       setSalvandoInvestimento(false);
     }
@@ -168,15 +170,14 @@ export default function Investments() {
       setExpandedInvestment(null);
       carregarDados();
     } catch (err) {
-      console.error(err);
+      avisar(err instanceof Error ? err.message : "Não foi possível concluir. Tente de novo.", "erro");
     } finally {
       setExcluindo(false);
     }
   };
 
   const abrirAporteReserva = () => {
-    const hoje = new Date().toISOString().split("T")[0];
-    setFormAporte({ date: hoje, amountCents: "" });
+        setFormAporte({ date: hojeISO(), amountCents: "" });
     setModalAporteReserva(true);
   };
 
@@ -195,15 +196,14 @@ export default function Investments() {
         setReserveContributions(contribs);
       }
     } catch (err) {
-      console.error(err);
+      avisar(err instanceof Error ? err.message : "Não foi possível concluir. Tente de novo.", "erro");
     } finally {
       setSalvandoAporte(false);
     }
   };
 
   const abrirAporteInvestimento = (invId: number) => {
-    const hoje = new Date().toISOString().split("T")[0];
-    setFormAporte({ date: hoje, amountCents: "" });
+        setFormAporte({ date: hojeISO(), amountCents: "" });
     setModalAporteInvestimento(invId);
   };
 
@@ -223,7 +223,7 @@ export default function Investments() {
         setInvestmentContribs((prev) => ({ ...prev, [modalAporteInvestimento]: contribs }));
       }
     } catch (err) {
-      console.error(err);
+      avisar(err instanceof Error ? err.message : "Não foi possível concluir. Tente de novo.", "erro");
     } finally {
       setSalvandoAporte(false);
     }
@@ -241,7 +241,7 @@ export default function Investments() {
         setReserveContributions(contribs);
       }
     } catch (err) {
-      console.error(err);
+      avisar(err instanceof Error ? err.message : "Não foi possível concluir. Tente de novo.", "erro");
     } finally {
       setExcluindo(false);
     }
@@ -259,7 +259,7 @@ export default function Investments() {
         setInvestmentContribs((prev) => ({ ...prev, [expandedInvestment]: contribs }));
       }
     } catch (err) {
-      console.error(err);
+      avisar(err instanceof Error ? err.message : "Não foi possível concluir. Tente de novo.", "erro");
     } finally {
       setExcluindo(false);
     }
@@ -268,8 +268,8 @@ export default function Investments() {
   return (
     <div>
       <CabecalhoConteudo
-        titulo="Investimentos / Reserva"
-        subtitulo="Acompanhe sua reserva e contas de investimento"
+        titulo="Reserva e investimentos"
+        subtitulo="Onde está o dinheiro que você guardou"
         acaoDireita={
           podeEditarInvestimentos ? (
             <button
@@ -278,7 +278,7 @@ export default function Investments() {
               onClick={abrirNovoInvestimento}
             >
               <Plus className="w-4 h-4" />
-              Novo Investimento
+              Novo investimento
             </button>
           ) : null
         }
@@ -319,7 +319,7 @@ export default function Investments() {
                 onClick={abrirAporteReserva}
                 disabled={!reserve}
               >
-                + Aporte
+                + Guardar dinheiro
               </button>
               </>
               ) : null}
@@ -328,16 +328,16 @@ export default function Investments() {
                 className="btn btn-secundario btn-sm"
                 onClick={carregarReserveContribs}
               >
-                {showReserveContribs ? "Ocultar Aportes" : "Ver Aportes"}
+                {showReserveContribs ? "Ocultar histórico" : "Ver histórico"}
               </button>
             </div>
           </div>
 
           {showReserveContribs ? (
             <div className="mt-5 surface-card-sm p-4">
-              <p className="text-sm font-semibold">Aportes na Reserva</p>
+              <p className="text-sm font-semibold">Quanto você já guardou na reserva</p>
               {reserveContributions.length === 0 ? (
-                <p className="text-sm text-muted-foreground mt-2">Nenhum aporte registrado.</p>
+                <p className="text-sm text-muted-foreground mt-2">Você ainda não guardou nada aqui. Use “Guardar dinheiro” para registrar o primeiro valor.</p>
               ) : (
                 <div className="mt-3 overflow-x-auto relative">
                   <table className="w-full text-sm">
@@ -385,7 +385,7 @@ export default function Investments() {
         <div className="surface-card p-6">
           <p className="text-sm font-semibold mb-4">Investimentos</p>
           {investments.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhum investimento cadastrado.</p>
+            <p className="text-sm text-muted-foreground">Você ainda não cadastrou investimentos. Use “Novo investimento” para começar.</p>
           ) : (
             <div className="space-y-4">
               {investments.map((inv) => (
@@ -419,7 +419,7 @@ export default function Investments() {
                         className="btn btn-primario btn-sm"
                         onClick={() => abrirAporteInvestimento(inv.id)}
                       >
-                        + Aporte
+                        + Guardar dinheiro
                       </button>
                       </>
                       ) : null}
@@ -428,7 +428,7 @@ export default function Investments() {
                         className="btn btn-secundario btn-sm"
                         onClick={() => carregarInvestmentContribs(inv.id)}
                       >
-                        {expandedInvestment === inv.id ? "Ocultar Aportes" : "Ver Aportes"}
+                        {expandedInvestment === inv.id ? "Ocultar histórico" : "Ver histórico"}
                       </button>
                     </div>
                   </div>
@@ -436,7 +436,7 @@ export default function Investments() {
                   {expandedInvestment === inv.id && investmentContribs[inv.id] ? (
                     <div className="mt-4 overflow-x-auto relative">
                       {investmentContribs[inv.id].length === 0 ? (
-                        <p className="text-sm text-muted-foreground">Nenhum aporte registrado.</p>
+                        <p className="text-sm text-muted-foreground">Você ainda não guardou nada aqui. Use “Guardar dinheiro” para registrar o primeiro valor.</p>
                       ) : (
                         <table className="w-full text-sm">
                           <thead>
@@ -484,14 +484,14 @@ export default function Investments() {
       </div>
 
       {modalReserva ? (
-        <Modal aoFechar={() => setModalReserva(false)} rotulo={reserve ? "Editar Reserva" : "Nova Reserva"} largura="max-w-[520px]">
+        <Modal fecharAoClicarFora={false} aoFechar={() => setModalReserva(false)} rotulo={reserve ? "Editar Reserva" : "Nova Reserva"} largura="max-w-[520px]">
           <div className="p-0">
             <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
               <h3 className="text-lg font-semibold">{reserve ? "Editar Reserva" : "Nova Reserva"}</h3>
               <button
                 type="button"
                 onClick={() => setModalReserva(false)}
-                className="p-2 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
+                className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
                 aria-label="Fechar"
               >
                 <X className="w-4 h-4" />
@@ -530,14 +530,14 @@ export default function Investments() {
       ) : null}
 
       {modalInvestimento ? (
-        <Modal aoFechar={() => setModalInvestimento(false)} rotulo={editandoInvestimento ? "Editar Investimento" : "Novo Investimento"} largura="max-w-[520px]">
+        <Modal fecharAoClicarFora={false} aoFechar={() => setModalInvestimento(false)} rotulo={editandoInvestimento ? "Editar Investimento" : "Novo investimento"} largura="max-w-[520px]">
           <div className="p-0">
             <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
-              <h3 className="text-lg font-semibold">{editandoInvestimento ? "Editar Investimento" : "Novo Investimento"}</h3>
+              <h3 className="text-lg font-semibold">{editandoInvestimento ? "Editar Investimento" : "Novo investimento"}</h3>
               <button
                 type="button"
                 onClick={() => setModalInvestimento(false)}
-                className="p-2 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
+                className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
                 aria-label="Fechar"
               >
                 <X className="w-4 h-4" />
@@ -576,14 +576,14 @@ export default function Investments() {
       ) : null}
 
       {modalAporteReserva ? (
-        <Modal aoFechar={() => setModalAporteReserva(false)} rotulo="Aporte na Reserva" largura="max-w-[520px]">
+        <Modal fecharAoClicarFora={false} aoFechar={() => setModalAporteReserva(false)} rotulo="Aporte na Reserva" largura="max-w-[520px]">
           <div className="p-0">
             <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
               <h3 className="text-lg font-semibold">Aporte na Reserva</h3>
               <button
                 type="button"
                 onClick={() => setModalAporteReserva(false)}
-                className="p-2 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
+                className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
                 aria-label="Fechar"
               >
                 <X className="w-4 h-4" />
@@ -636,14 +636,14 @@ export default function Investments() {
       ) : null}
 
       {modalAporteInvestimento !== null ? (
-        <Modal aoFechar={() => setModalAporteInvestimento(null)} rotulo="Aporte no Investimento" largura="max-w-[520px]">
+        <Modal fecharAoClicarFora={false} aoFechar={() => setModalAporteInvestimento(null)} rotulo="Aporte no Investimento" largura="max-w-[520px]">
           <div className="p-0">
             <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
               <h3 className="text-lg font-semibold">Aporte no Investimento</h3>
               <button
                 type="button"
                 onClick={() => setModalAporteInvestimento(null)}
-                className="p-2 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
+                className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
                 aria-label="Fechar"
               >
                 <X className="w-4 h-4" />

@@ -47,16 +47,27 @@ export function setUnauthorizedHandler(handler: ((motivo?: string) => void) | nu
 }
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${url}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options?.headers,
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${url}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+      },
+    });
+  } catch {
+    // Sem rede ou servidor fora do ar: dizer o que fazer em vez de "Failed to fetch".
+    throw new Error("Sem conexão com o servidor. Confira a internet e tente de novo.");
+  }
   const text = await res.text();
   if (!res.ok) {
-    let message = `HTTP error! status: ${res.status}`;
+    let message =
+      res.status >= 500
+        ? "Algo deu errado do nosso lado. Tente de novo em instantes."
+        : res.status === 404
+          ? "Não encontrei o que você procurou."
+          : "Não foi possível concluir. Tente de novo.";
     try {
       const parsed = text ? JSON.parse(text) : null;
       if (parsed?.error) message = parsed.error;

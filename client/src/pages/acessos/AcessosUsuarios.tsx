@@ -360,7 +360,7 @@ function ModalConvite({ grupos, podeCriarWorkspace, aoFechar, aoConvidar }: Prop
   };
 
   return (
-    <Modal aoFechar={aoFechar} rotulo="Convidar usuário" largura="max-w-[440px]">
+    <Modal fecharAoClicarFora={false} aoFechar={aoFechar} rotulo="Convidar usuário" largura="max-w-[440px]">
       <form className="p-6 space-y-4" onSubmit={enviar}>
         <h3 className="text-lg font-semibold">Convidar usuário</h3>
         <Campo
@@ -464,7 +464,7 @@ function ModalEdicao({ alvo, grupos, souEu, souAdminDaPlataforma, aoFechar, aoSa
   };
 
   return (
-    <Modal aoFechar={aoFechar} rotulo={`Editar ${alvo.name}`} largura="max-w-[460px]">
+    <Modal fecharAoClicarFora={false} aoFechar={aoFechar} rotulo={`Editar ${alvo.name}`} largura="max-w-[460px]">
       <form className="p-6 space-y-4" onSubmit={salvar}>
         <h3 className="text-lg font-semibold">Editar {alvo.name}</h3>
         <Campo rotulo="Nome" value={nome} onChange={(e) => setNome(e.target.value)} required />

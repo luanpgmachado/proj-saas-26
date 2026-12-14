@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect } from "react";
-import { Redirect, Route, Switch, useLocation } from "wouter";
+import { Link, Redirect, Route, Switch, useLocation } from "wouter";
 import { LayoutAplicativo } from "./components/LayoutAplicativo";
 import { useAuth } from "./context/AuthContext";
 import Login from "./pages/Login";
@@ -7,6 +7,7 @@ import CreateAccount from "./pages/CreateAccount";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import { SemAcesso } from "./components/SemAcesso";
+import { EstadoVazio } from "./components/EstadoVazio";
 import { podeAbrirRota } from "./lib/permissoes-ui";
 
 // Code-splitting por rota: reduz JS inicial e melhora TTI/FID em conexoes lentas.
@@ -23,9 +24,9 @@ const AcessosGrupos = lazy(() => import("./pages/acessos/AcessosGrupos"));
 const AcessosAuditoria = lazy(() => import("./pages/acessos/AcessosAuditoria"));
 
 const TITULOS: Record<string, string> = {
-  "/": "Dashboard",
+  "/": "Visão do mês",
   "/transactions": "Lançamentos",
-  "/payment-methods": "Métodos de Pagamento",
+  "/payment-methods": "Formas de pagamento",
   "/annual": "Panorama Anual",
   "/goals": "Metas",
   "/investments": "Investimentos",
@@ -47,8 +48,8 @@ export default function App() {
     const rotasPublicas = ["/criar-conta", "/esqueci-senha", "/redefinir-senha"];
     const tela = !usuario
       ? (rotasPublicas.includes(location) ? TITULOS[location] : "Entrar")
-      : (TITULOS[location] ?? "Dashboard");
-    document.title = `${tela} · Finança Familiar`;
+      : (TITULOS[location] ?? "Página não encontrada");
+    document.title = `${tela} · Meu Controle`;
   }, [location, usuario]);
 
   if (carregando) {
@@ -93,7 +94,20 @@ export default function App() {
             <Route path="/admin/users">
               <Redirect to="/acessos/usuarios" replace />
             </Route>
-            <Route>{podeAbrirRota("/", pode) ? <Dashboard /> : <SemAcesso />}</Route>
+            <Route>
+              <div className="surface-card max-w-xl mt-8">
+                <EstadoVazio
+                  humor="pensando"
+                  titulo="Não encontrei essa página"
+                  texto="O endereço pode ter mudado ou estar digitado errado."
+                  acao={
+                    <Link href="/" className="btn btn-primario">
+                      Ir para a Visão do mês
+                    </Link>
+                  }
+                />
+              </div>
+            </Route>
           </Switch>
         ) : (
           <SemAcesso />

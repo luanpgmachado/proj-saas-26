@@ -442,3 +442,16 @@
   - Canonico: `UX_BLUEPRINT.md` (Layout 3.1).
 - **Check:** tsc, `npm run build`, `npm test`. Prints antes/depois: ver PR.
 - **Act / pendencias:** conferir no iPhone (PWA) e no desktop; icone na tela inicial so troca ao reinstalar o app. Merge e deploy com o Luan.
+
+## 2026-12-14 - Plano da critica Impeccable (linguagem simples, estados e marca)
+- **Plan:** critica do front-end (Impeccable) para pessoa leiga em financas. Parte do plano (tokens, fontes, sidebar verde, cartoes sem sombra, mes por extenso, lista mobile, logo e icones) ja estava no PR #20 (DEV-449); a critica foi feita sobre um checkout local desatualizado e os achados foram reavaliados contra o main (a6ca80a). Entram so os que seguiam validos. Sem migracao e sem mudanca de contrato da API. Sem issue no Linear: pedido direto do Luan.
+- **Do:**
+  - Marca: "Financa Familiar" → "Meu Controle" no header, `<title>`, manifest e login. Textos de e-mail em `server/email.ts` ficaram de fora (codigo do servidor).
+  - Novos componentes: `Stacky`, `EstadoVazio`, `ErroCarregar`, `AvisoContext` (avisos). `Selo` com icone e sem ambar como texto. `Modal` com `fecharAoClicarFora`.
+  - Visao do mes (Dashboard): "Falta pagar" em destaque, barras por categoria, botao Paguei, estados de carregando/erro/vazio.
+  - Lancamentos em 5 colunas, status clicavel, confirmacao nomeando o item, erros visiveis. Modal de lancamento com Entrada/Saida no topo, "Como se repete?" explicado e erro por campo.
+  - Recorrencias (entram/saem separados), Metas e Investimentos ("Guardar dinheiro", data local), Categorias (agrupadas por Entrada/Saida), Formas de pagamento (tipo define cartao), Panorama do ano (mes atual), login/convite/redefinicao, 404.
+  - `api.ts`: erros em linguagem simples (sem "HTTP error"). `hojeISO` no lugar de `toISOString`.
+  - Canonicos: `UX_BLUEPRINT.md` (Layout 3.2), `CONTEXT.md` (Stacky). Novos: `PRODUCT.md`, `DESIGN.md`.
+- **Check:** tsc, `npm run build`. `npm test` 117/117 (Postgres descartavel local). Telas nao vistas rodando no navegador.
+- **Act / pendencias:** conferir as telas no navegador e no celular (390px). Fora do escopo: "Desfazer" exclusao (precisa de rota nova), textos de `server/email.ts`, issue no Linear. Merge e deploy com o Luan.

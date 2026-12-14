@@ -5,6 +5,10 @@ import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import ModalConfirmacao from "../components/ModalConfirmacao";
 import { useCompetenciaMensal } from "../context/CompetenciaMensalContext";
 import { useAuth } from "../context/AuthContext";
+import { EstadoVazio } from "../components/EstadoVazio";
+import { ErroCarregar } from "../components/ErroCarregar";
+import { Selo } from "../components/Selo";
+import { useAviso } from "../context/AvisoContext";
 import { PlayCircle, Plus, Repeat } from "lucide-react";
 
 type Recurrence = {
@@ -40,6 +44,18 @@ const traduzirGrupo = (grupo: string) => {
   return "Entrada";
 };
 
+// "2026-12" -> "dezembro de 2026"
+const mesPorExtenso = (competencia: string) => {
+  const [ano, mes] = competencia.split("-").map(Number);
+  if (!ano || !mes) return competencia;
+  return new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date(ano, mes - 1, 1));
+};
+
+// Entrada em verde com "+", saída na cor do texto com "−": vermelho fica para o que exige ação.
+const textoValor = (r: { type: "entry" | "exit"; amountCents: number }) =>
+  `${r.type === "entry" ? "+" : "−"} ${formatarMoeda(r.amountCents)}`;
+const classeValor = (r: { type: "entry" | "exit" }) => (r.type === "entry" ? "text-success" : "text-foreground");
+
 const traduzirStatus = (status: string) => {
   if (status === "active") return "Ativa";
   return "Pausada";
@@ -48,12 +64,14 @@ const traduzirStatus = (status: string) => {
 export default function Recurrences() {
   const { competenciaMensal } = useCompetenciaMensal();
   const { pode } = useAuth();
+  const { avisar } = useAviso();
   const podeEditar = pode("recurrences.write");
   const [recorrencias, setRecorrencias] = useState<Recurrence[]>([]);
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [metodos, setMetodos] = useState<PaymentMethod[]>([]);
-  const [mensagem, setMensagem] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [falhouCarregar, setFalhouCarregar] = useState(false);
+  const [carregouLista, setCarregouLista] = useState(false);
 
   const [mostraFormulario, setMostraFormulario] = useState(false);
   const [editandoId, setEditandoId] = useState<number | null>(null);
@@ -74,8 +92,13 @@ export default function Recurrences() {
   const [confirmarDelecao, setConfirmarDelecao] = useState<Recurrence | null>(null);
 
   useEffect(() => {
-    carregarDados().catch(console.error);
+    carregarDados().catch(() => setFalhouCarregar(true));
   }, []);
+
+  const tentarDeNovo = () => {
+    setFalhouCarregar(false);
+    carregarDados().catch(() => setFalhouCarregar(true));
+  };
 
   const carregarDados = async () => {
     // Categorias e metodos so dao nome as colunas: sem permissao de ler, a tela segue sem eles.
@@ -87,6 +110,7 @@ export default function Recurrences() {
     setRecorrencias(recs);
     setCategorias(cats);
     setMetodos(mets);
+    setCarregouLista(true);
   };
 
   const nomeCategoria = (id: number | null) => {
@@ -100,9 +124,18 @@ export default function Recurrences() {
   };
 
   const recorrenciasAtivas = useMemo(() => recorrencias.filter((r) => r.status === "active"), [recorrencias]);
-  const totalMensalAtivo = useMemo(
-    () => recorrenciasAtivas.reduce((acc, r) => acc + r.amountCents, 0),
-    [recorrenciasAtivas]
+  // Entradas e saídas separadas: somar tudo misturava dinheiro que entra com dinheiro que sai.
+  const { entramCents, saemCents } = useMemo(
+    () =>
+      recorrenciasAtivas.reduce(
+        (acc, r) => {
+          if (r.type === "entry") acc.entramCents += r.amountCents;
+          else acc.saemCents += r.amountCents;
+          return acc;
+        },
+        { entramCents: 0, saemCents: 0 },
+      ),
+    [recorrenciasAtivas],
   );
 
   const limparFormulario = () => {
@@ -168,7 +201,6 @@ export default function Recurrences() {
     }
     setErroFormulario(null);
     setCarregando(true);
-    setMensagem(null);
     try {
       const amountCents = Math.round(parseFloat(valorReais.replace(",", ".")) * 100);
       const payload: any = {
@@ -193,11 +225,11 @@ export default function Recurrences() {
       }
 
       await carregarDados();
-      setMensagem(editandoId ? "Recorrência atualizada." : "Recorrência criada.");
+      avisar(editandoId ? "Recorrência atualizada." : "Recorrência criada.");
       limparFormulario();
     } catch (err) {
-      console.error(err);
-      setMensagem("Erro ao salvar recorrência.");
+      // Erro dentro do formulário aberto, onde a pessoa está olhando.
+      setErroFormulario(err instanceof Error ? err.message : "Não foi possível salvar. Tente de novo.");
     } finally {
       setCarregando(false);
     }
@@ -205,14 +237,12 @@ export default function Recurrences() {
 
   const alterarStatus = async (id: number, status: "active" | "paused") => {
     setCarregando(true);
-    setMensagem(null);
     try {
       await api.updateRecurrence(id, { status });
       await carregarDados();
-      setMensagem("Status atualizado.");
+      avisar(status === "paused" ? "Recorrência pausada. Ela não cria lançamentos novos." : "Recorrência reativada.");
     } catch (err) {
-      console.error(err);
-      setMensagem("Erro ao atualizar status.");
+      avisar(err instanceof Error ? err.message : "Não consegui mudar a situação. Tente de novo.", "erro");
     } finally {
       setCarregando(false);
     }
@@ -221,18 +251,16 @@ export default function Recurrences() {
   const deletarRecorrencia = async () => {
     if (!confirmarDelecao) return;
     setCarregando(true);
-    setMensagem(null);
     try {
       const result = await api.deleteRecurrence(confirmarDelecao.id);
       await carregarDados();
       const deletadas = Number(result?.deletedUnpaidTransactions ?? 0);
       const desvinculadas = Number(result?.detachedPaidTransactions ?? 0);
-      setMensagem(
-        `Recorrência deletada. ${plural(deletadas, "transação não paga removida", "transações não pagas removidas")} e ${plural(desvinculadas, "paga preservada", "pagas preservadas")}.`,
+      avisar(
+        `Recorrência excluída. ${plural(deletadas, "lançamento não pago removido", "lançamentos não pagos removidos")} e ${plural(desvinculadas, "pago mantido", "pagos mantidos")} no histórico.`,
       );
     } catch (err) {
-      console.error(err);
-      setMensagem("Erro ao deletar recorrência.");
+      avisar(err instanceof Error ? err.message : "Não consegui excluir. Tente de novo.", "erro");
     } finally {
       setConfirmarDelecao(null);
       setCarregando(false);
@@ -242,12 +270,15 @@ export default function Recurrences() {
   const gerarMes = async () => {
     setConfirmarGeracao(false);
     setCarregando(true);
-    setMensagem(null);
     try {
       const transacoes = await api.generateRecurrences(competenciaMensal);
-      setMensagem(`${plural(transacoes.length, "transação criada", "transações criadas")} para ${competenciaMensal}.`);
-    } catch {
-      setMensagem("Erro ao gerar transações.");
+      avisar(
+        transacoes.length === 0
+          ? `Nada novo para criar em ${mesPorExtenso(competenciaMensal)}: os lançamentos já existem.`
+          : `${plural(transacoes.length, "lançamento criado", "lançamentos criados")} em ${mesPorExtenso(competenciaMensal)}.`,
+      );
+    } catch (err) {
+      avisar(err instanceof Error ? err.message : "Não consegui criar os lançamentos do mês. Tente de novo.", "erro");
     } finally {
       setCarregando(false);
     }
@@ -257,7 +288,7 @@ export default function Recurrences() {
     <div>
       <CabecalhoConteudo
         titulo="Recorrências"
-        subtitulo="Lançamentos automáticos mensais"
+        subtitulo="Contas e entradas que se repetem todo mês"
         acaoDireita={
           podeEditar ? (
           <div className="flex gap-2">
@@ -267,46 +298,50 @@ export default function Recurrences() {
               onClick={() => setConfirmarGeracao(true)}
               disabled={carregando}
             >
-              <PlayCircle className="w-4 h-4" />
-              Gerar Mês
+              <PlayCircle className="w-4 h-4" aria-hidden="true" />
+              Criar lançamentos do mês
             </button>
             <button
               type="button"
               className="btn btn-primario"
               onClick={abrirNovaRecorrencia}
             >
-              <Plus className="w-4 h-4" />
-              Nova Recorrência
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Nova recorrência
             </button>
           </div>
           ) : null
         }
       />
 
+      {falhouCarregar ? <ErroCarregar oQue="as recorrências" aoTentarDeNovo={tentarDeNovo} /> : null}
+
       <div className="surface-card-sm p-4 mb-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
         <div className="flex items-center gap-2">
-          <Repeat className="w-4 h-4 text-primary" />
+          <Repeat className="w-4 h-4 text-primary" aria-hidden="true" />
           <span className="text-sm">
-            <span className="font-semibold">{recorrenciasAtivas.length}</span> recorrências ativas
+            <span className="font-semibold">{recorrenciasAtivas.length}</span>{" "}
+            {recorrenciasAtivas.length === 1 ? "recorrência ativa" : "recorrências ativas"}
           </span>
         </div>
         <span className="text-sm text-muted-foreground">
-          Total mensal estimado:{" "}
-          <span className="font-semibold text-foreground tabular-nums">{formatarMoeda(totalMensalAtivo)}</span>
+          Por mês, entram <span className="font-semibold text-success tabular-nums">{formatarMoeda(entramCents)}</span> e saem{" "}
+          <span className="font-semibold text-foreground tabular-nums">{formatarMoeda(saemCents)}</span>
         </span>
       </div>
-
-      {mensagem ? <div className="surface-card-sm p-4 mb-6 text-sm text-muted-foreground">{mensagem}</div> : null}
+      <p className="text-xs text-muted-foreground mb-6 -mt-3">
+        Uma recorrência só vira lançamento quando você usa “Criar lançamentos do mês”, no mês que estiver selecionado.
+      </p>
 
       {mostraFormulario ? (
         <div className="surface-card p-6 mb-6">
           <div className="flex items-center justify-between gap-4 mb-4">
             <h3 className="text-sm font-semibold">
-              {editandoId ? "Editar Recorrência" : "Nova Recorrência"}
+              {editandoId ? "Editar recorrência" : "Nova recorrência"}
             </h3>
             <button
               type="button"
-              className="text-sm text-muted-foreground hover:text-foreground transition-smooth focus-ring rounded-md px-2 py-1"
+              className="text-sm text-muted-foreground hover:text-foreground transition-smooth focus-ring rounded-md px-3 py-2.5"
               onClick={limparFormulario}
             >
               Fechar
@@ -314,7 +349,7 @@ export default function Recurrences() {
           </div>
 
           {erroFormulario ? (
-            <div className="mb-4 p-3 rounded-md border border-destructive/30 bg-destructive/10 text-destructive text-sm font-medium">
+            <div role="alert" className="mb-4 p-3 rounded-md border border-destructive/30 bg-destructive/10 text-destructive text-sm font-medium">
               {erroFormulario}
             </div>
           ) : null}
@@ -331,7 +366,7 @@ export default function Recurrences() {
             </label>
 
             <label>
-              <span className="block text-xs font-medium text-muted-foreground mb-1">Tipo</span>
+              <span className="block text-xs font-medium text-muted-foreground mb-1">É uma entrada ou uma saída?</span>
               <select
                 className="campo"
                 value={tipo}
@@ -348,15 +383,15 @@ export default function Recurrences() {
             </label>
 
             <label>
-              <span className="block text-xs font-medium text-muted-foreground mb-1">Grupo</span>
+              <span className="block text-xs font-medium text-muted-foreground mb-1">Como se repete?</span>
               <select
                 className="campo"
                 value={grupo}
                 onChange={(e) => setGrupo(e.target.value as any)}
                 disabled={tipo === "entry"}
               >
-                <option value="fixed">Fixo</option>
-                <option value="installment">Parcelado</option>
+                <option value="fixed">Fixo: mesmo valor todo mês</option>
+                <option value="installment">Parcelado: tem data para acabar</option>
                 <option value="entry">Entrada</option>
               </select>
             </label>
@@ -389,7 +424,7 @@ export default function Recurrences() {
             </label>
 
             <label>
-              <span className="block text-xs font-medium text-muted-foreground mb-1">Método</span>
+              <span className="block text-xs font-medium text-muted-foreground mb-1">Forma de pagamento</span>
               <select
                 className="campo"
                 value={metodoId ?? ""}
@@ -405,7 +440,7 @@ export default function Recurrences() {
             </label>
 
             <label>
-              <span className="block text-xs font-medium text-muted-foreground mb-1">Data início</span>
+              <span className="block text-xs font-medium text-muted-foreground mb-1">Começa em</span>
               <input
                 type="date"
                 className="campo"
@@ -416,7 +451,7 @@ export default function Recurrences() {
 
             <label>
               <span className="block text-xs font-medium text-muted-foreground mb-1">
-                {grupo === "installment" ? "Data fim" : "Data fim (opcional)"}
+                {grupo === "installment" ? "Termina em" : "Termina em (opcional)"}
               </span>
               <input
                 type="date"
@@ -427,7 +462,7 @@ export default function Recurrences() {
             </label>
 
             <label>
-              <span className="block text-xs font-medium text-muted-foreground mb-1">Dia do mês</span>
+              <span className="block text-xs font-medium text-muted-foreground mb-1">Dia do mês em que vence</span>
               <input
                 type="number"
                 min={1}
@@ -474,9 +509,23 @@ export default function Recurrences() {
       ) : null}
 
       <div className="surface-card overflow-hidden">
+        {recorrencias.length === 0 && carregouLista ? (
+          <EstadoVazio
+            titulo="Nenhuma recorrência ainda"
+            texto="Aluguel, internet, salário: cadastre o que se repete todo mês e crie os lançamentos de uma vez."
+            acao={
+              podeEditar ? (
+                <button type="button" className="btn btn-primario" onClick={abrirNovaRecorrencia}>
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  Nova recorrência
+                </button>
+              ) : undefined
+            }
+          />
+        ) : null}
         <ul className="md:hidden divide-y divide-border" aria-label="Recorrências">
           {recorrencias.map((rec) => (
-            <li key={rec.id} className={["p-4", rec.status !== "active" ? "opacity-60" : ""].join(" ")}>
+            <li key={rec.id} className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-medium break-words">{rec.description}</p>
@@ -484,27 +533,26 @@ export default function Recurrences() {
                     Dia {rec.dayOfMonth} · {nomeCategoria(rec.categoryId)} · {nomeMetodo(rec.paymentMethodId)}
                   </p>
                 </div>
-                <p className="shrink-0 tabular-nums font-semibold text-destructive whitespace-nowrap">{formatarMoeda(rec.amountCents)}</p>
+                <p className={["shrink-0 tabular-nums font-semibold whitespace-nowrap", classeValor(rec)].join(" ")}>{textoValor(rec)}</p>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-x-1 gap-y-1">
-                <span className={["inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium mr-1", rec.status === "active" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"].join(" ")}>
-                  {traduzirStatus(rec.status)}
+                <span className="mr-1">
+                  <Selo tom={rec.status === "active" ? "sucesso" : "neutro"}>{traduzirStatus(rec.status)}</Selo>
                 </span>
                 {podeEditar ? (
                 <>
-                <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-2.5 rounded-md focus-ring" onClick={() => abrirEdicao(rec)}>Editar</button>
+                <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-3 rounded-md focus-ring" onClick={() => abrirEdicao(rec)}>Editar</button>
                 {rec.status === "active" ? (
                   <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-2.5 rounded-md focus-ring" onClick={() => alterarStatus(rec.id, "paused")}>Pausar</button>
                 ) : (
                   <button type="button" className="text-xs font-medium text-muted-foreground px-3 py-2.5 rounded-md focus-ring" onClick={() => alterarStatus(rec.id, "active")}>Reativar</button>
                 )}
-                <button type="button" className="text-xs font-medium text-destructive px-3 py-2.5 rounded-md focus-ring" onClick={() => setConfirmarDelecao(rec)}>Deletar</button>
+                <button type="button" className="text-xs font-medium text-destructive px-3 py-2.5 rounded-md focus-ring" onClick={() => setConfirmarDelecao(rec)}>Excluir</button>
                 </>
                 ) : null}
               </div>
             </li>
           ))}
-          {recorrencias.length === 0 ? <li className="p-6 text-center text-sm text-muted-foreground">Nenhuma recorrência cadastrada.</li> : null}
         </ul>
         <div className="hidden md:block overflow-x-auto relative">
           <table className="w-full text-sm">
@@ -512,11 +560,11 @@ export default function Recurrences() {
               <tr className="text-xs text-muted-foreground bg-muted/60 border-b border-border">
                 <th scope="col" className="text-left font-medium px-5 py-3">Descrição</th>
                 <th scope="col" className="text-left font-medium px-5 py-3">Categoria</th>
-                <th scope="col" className="text-left font-medium px-5 py-3">Método</th>
-                <th scope="col" className="text-left font-medium px-5 py-3">Dia</th>
-                <th scope="col" className="text-left font-medium px-5 py-3">Status</th>
+                <th scope="col" className="text-left font-medium px-5 py-3">Forma de pagamento</th>
+                <th scope="col" className="text-left font-medium px-5 py-3">Dia do mês</th>
+                <th scope="col" className="text-left font-medium px-5 py-3">Situação</th>
                 <th scope="col" className="text-right font-medium px-5 py-3">Valor</th>
-                <th scope="col" className="text-right font-medium px-5 py-3 w-24"><span className="sr-only">Ações</span></th>
+                <th scope="col" className="text-right font-medium px-5 py-3 w-56"><span className="sr-only">Ações</span></th>
               </tr>
             </thead>
             <tbody>
@@ -526,7 +574,6 @@ export default function Recurrences() {
                   className={[
                     "group hover:bg-muted/30 transition-smooth",
                     idx < recorrencias.length - 1 ? "border-b border-border" : "",
-                    rec.status !== "active" ? "opacity-50" : "",
                   ].join(" ")}
                 >
                   <td className="px-5 py-3.5 font-medium">{rec.description}</td>
@@ -534,27 +581,18 @@ export default function Recurrences() {
                   <td className="px-5 py-3.5 text-muted-foreground">{nomeMetodo(rec.paymentMethodId)}</td>
                   <td className="px-5 py-3.5 tabular-nums text-muted-foreground">{rec.dayOfMonth}</td>
                   <td className="px-5 py-3.5">
-                    <span
-                      className={[
-                        "inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium",
-                        rec.status === "active"
-                          ? "bg-success/10 text-success"
-                          : "bg-muted text-muted-foreground",
-                      ].join(" ")}
-                    >
-                      {traduzirStatus(rec.status)}
-                    </span>
-                    <span className="sr-only">{traduzirGrupo(rec.group)}</span>
+                    <Selo tom={rec.status === "active" ? "sucesso" : "neutro"}>{traduzirStatus(rec.status)}</Selo>
+                    <span className="block text-xs text-muted-foreground mt-1">{traduzirGrupo(rec.group)}</span>
                   </td>
-                  <td className="px-5 py-3.5 text-right tabular-nums font-semibold text-destructive">
-                    {formatarMoeda(rec.amountCents)}
+                  <td className={["px-5 py-3.5 text-right tabular-nums font-semibold whitespace-nowrap", classeValor(rec)].join(" ")}>
+                    {textoValor(rec)}
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     {podeEditar ? (
-                    <div className="flex items-center justify-end gap-2 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
+                    <div className="flex items-center justify-end gap-1">
                       <button
                         type="button"
-                        className="text-xs font-medium text-muted-foreground hover:text-foreground transition-smooth focus-ring rounded-md px-2 py-1"
+                        className="text-xs font-medium text-muted-foreground hover:text-foreground transition-smooth focus-ring rounded-md px-3 py-2.5"
                         onClick={() => abrirEdicao(rec)}
                       >
                         Editar
@@ -564,40 +602,40 @@ export default function Recurrences() {
                         <>
                           <button
                             type="button"
-                            className="text-xs font-medium text-muted-foreground hover:text-foreground transition-smooth focus-ring rounded-md px-2 py-1"
+                            className="text-xs font-medium text-muted-foreground hover:text-foreground transition-smooth focus-ring rounded-md px-3 py-2.5"
                             onClick={() => alterarStatus(rec.id, "paused")}
                           >
                             Pausar
                           </button>
                           <button
                             type="button"
-                            className="text-xs font-medium text-muted-foreground hover:text-destructive transition-smooth focus-ring rounded-md px-2 py-1"
+                            className="text-xs font-medium text-muted-foreground hover:text-destructive transition-smooth focus-ring rounded-md px-3 py-2.5"
                             onClick={() => setConfirmarDelecao(rec)}
                           >
-                            Deletar
+                            Excluir
                           </button>
                         </>
                       ) : rec.status === "paused" ? (
                         <>
                           <button
                             type="button"
-                            className="text-xs font-medium text-muted-foreground hover:text-foreground transition-smooth focus-ring rounded-md px-2 py-1"
+                            className="text-xs font-medium text-muted-foreground hover:text-foreground transition-smooth focus-ring rounded-md px-3 py-2.5"
                             onClick={() => alterarStatus(rec.id, "active")}
                           >
                             Reativar
                           </button>
                           <button
                             type="button"
-                            className="text-xs font-medium text-muted-foreground hover:text-destructive transition-smooth focus-ring rounded-md px-2 py-1"
+                            className="text-xs font-medium text-muted-foreground hover:text-destructive transition-smooth focus-ring rounded-md px-3 py-2.5"
                             onClick={() => setConfirmarDelecao(rec)}
                           >
-                            Deletar
+                            Excluir
                           </button>
                         </>
                       ) : (
                         <button
                           type="button"
-                          className="text-xs font-medium text-muted-foreground hover:text-foreground transition-smooth focus-ring rounded-md px-2 py-1"
+                          className="text-xs font-medium text-muted-foreground hover:text-foreground transition-smooth focus-ring rounded-md px-3 py-2.5"
                           onClick={() => alterarStatus(rec.id, "active")}
                         >
                           Reativar
@@ -609,13 +647,6 @@ export default function Recurrences() {
                 </tr>
               ))}
 
-              {recorrencias.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-5 py-8 text-center text-sm text-muted-foreground">
-                    Nenhuma recorrência cadastrada.
-                  </td>
-                </tr>
-              ) : null}
             </tbody>
           </table>
         </div>
@@ -623,28 +654,28 @@ export default function Recurrences() {
 
       <ModalConfirmacao
         aberto={Boolean(confirmarDelecao)}
-        titulo="Deletar Recorrência"
+        titulo="Excluir recorrência"
         mensagem={
           confirmarDelecao
-            ? `Isso deletará a recorrência “${confirmarDelecao.description}” e removerá todas as transações vinculadas não pagas. Transações pagas serão preservadas no histórico. Deseja confirmar?`
+            ? `Excluir a recorrência “${confirmarDelecao.description}”? Os lançamentos dela que ainda não foram pagos serão removidos. Os já pagos continuam no histórico.`
             : ""
         }
         aoConfirmar={deletarRecorrencia}
         aoCancelar={() => setConfirmarDelecao(null)}
         confirmando={carregando}
-        textoConfirmar="Deletar"
+        textoConfirmar="Excluir"
         textoCancelar="Cancelar"
         varianteConfirmar="destrutivo"
       />
 
       <ModalConfirmacao
         aberto={confirmarGeracao}
-        titulo="Gerar Lançamentos do Mês"
-        mensagem={`Isso criará lançamentos para ${competenciaMensal}. Deseja confirmar a geração?`}
+        titulo="Criar lançamentos do mês"
+        mensagem={`Vou criar, para ${mesPorExtenso(competenciaMensal)}, os lançamentos de todas as recorrências ativas. Os que já existem não são repetidos.`}
         aoConfirmar={gerarMes}
         aoCancelar={() => setConfirmarGeracao(false)}
         confirmando={carregando}
-        textoConfirmar="Confirmar geração"
+        textoConfirmar="Criar lançamentos"
         textoCancelar="Cancelar"
         varianteConfirmar="primario"
       />
