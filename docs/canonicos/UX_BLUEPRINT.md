@@ -9,15 +9,24 @@
 - Sem animacoes e sem modais, exceto se explicitado. Motion permitido: transicao curta de cor/opacidade; sem translate/elevacao em hover; `prefers-reduced-motion` desliga transicoes.
 - Modais usam um unico componente acessivel (`role="dialog"`, `aria-modal`, Esc fecha, foco preso e devolvido).
 
-## Diretrizes visuais (Layout 3.0)
-- Tipografia: `Inter` como fonte principal.
+## Diretrizes visuais (Layout 3.1 — brand LifeStack, decisao 2026-12-14)
+- Identidade: brand board LifeStack v1.0. Substitui o azul de marca decidido em 2026-12-12 (pedido do Luan: tirar a "cara de IA" do front-end).
+- Paleta (tokens em `client/src/index.css`):
+  - Marca/acao: verde profundo `#0E4D45` (`--brand`, `--primary`); hover e numeros positivos `#147066` (`--brand-2`, `--success`).
+  - Verde luminoso `#3DB8A6` (`--brand-luminoso`): so em fundo escuro ou como marca grafica (contraste 2,4:1 no branco).
+  - Ambar `#D98E12` (`--destaque`): so acento (marcador, porta do logo). Nunca texto em fundo claro; texto de aviso usa ambar escurecido `#8A5A0B` (`--warning`).
+  - Fundo papel `#FAF8F3`, texto `#17201D`, verde claro `#E3EFE9` (`--accent`), linhas `#E6E2D8` (`--border`).
+  - Saida/erro: vermelho `#B42318` (`--destructive`).
+- Tipografia: `Plus Jakarta Sans` em titulos e valores dos cartoes (`font-display`); `Public Sans` no texto (`font-sans`). Ambas servidas pelo proprio app (self-host, `@fontsource-variable`), sem Google Fonts.
 - Numeros: `tabular-nums` (alinhamento consistente em tabelas e cards).
-- Cartoes e secoes: usar "surface cards" (fundo claro, radius ~12px, borda sutil e sombra leve).
-- Interacoes: apenas `hover`/`focus` discretos; sem animacoes chamativas. Anel de foco so em `:focus-visible`.
-- Cor de marca: azul `221 83% 53%`, token `--brand` (usado por `--primary`).
-- Paleta semantica com contraste AA (texto >= 4,5:1): `success`, `destructive`, `warning`, `muted-foreground` e `sidebar-muted` escurecidos; nao usar vermelho/verde em graficos categoricos.
+- Cartoes e secoes: "surface cards" brancos sobre o fundo papel, radius ~10px, borda de 1px `--border`, sem sombra. Sombra so em elemento que flutua (modal).
+- Menu lateral em verde profundo; item ativo com fundo `#147066` e regua `#3DB8A6` a esquerda.
+- Rotulos em caixa normal (sem caixa alta com espacamento largo); cabecalho de tabela com fundo `--muted`.
+- Cartoes de metrica sem icone: marcador quadrado na cor do tipo (entrada, saida, pago, pendente) ao lado do rotulo.
+- Interacoes: apenas `hover`/`focus` discretos; transicao so de cor/opacidade. Anel de foco so em `:focus-visible`.
+- Paleta semantica com contraste AA (texto >= 4,5:1); nao usar vermelho/verde em graficos categoricos (`client/src/lib/cores.ts`).
 - Datas ao usuario: `dd/mm/aaaa` (helper unico `formatarData`); `dd/mm` apenas em listas compactas do Dashboard. Nunca ISO.
-- Fonte Inter servida pelo proprio app (self-host), sem Google Fonts.
+- PWA: `theme_color` e icones em `#0E4D45` com a porta em ambar (`scripts/pwa/gerar-icones.py`).
 
 ## Navegacao Global (Layout)
 - App usa **menu lateral** (sidebar) — reduz abas no topo, agrupa funcionalidades.
@@ -92,7 +101,7 @@
 - Blocos abaixo (duas colunas no desktop):
   - "Distribuição por Categoria" como grafico simples tipo donut + legenda.
   - "Próximos Vencimentos" como lista dos proximos lançamentos `exit` nao pagos no mês (top 5).
-- Ao final, insight simples (mensagem de reforco) pode aparecer como card pequeno.
+- Sem card de "insight" generico no fim (removido em 2026-12-14: frase fixa, sem dado do mes). Subtitulo do topo mostra o mes por extenso (ex.: "Dezembro de 2026").
 - Clicar "+ Novo Lançamento" abre modal de cadastro (explicitado).
   - Campos: descricao, valor (R$), data, categoria, método de pagamento, tipo e grupo (fixed/installment/entry).
   - Regra `type=entry => group=entry` aplicada no modal.

@@ -5,10 +5,17 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Inter Variable", "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+        // Brand LifeStack: Public Sans no texto, Plus Jakarta Sans nos títulos e valores em destaque.
+        sans: ["Public Sans Variable", "Public Sans", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+        display: ["Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Public Sans Variable", "-apple-system", "sans-serif"],
       },
       colors: {
-        brand: "hsl(var(--brand))",
+        brand: {
+          DEFAULT: "hsl(var(--brand))",
+          2: "hsl(var(--brand-2))",
+          luminoso: "hsl(var(--brand-luminoso))",
+        },
+        destaque: "hsl(var(--destaque))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

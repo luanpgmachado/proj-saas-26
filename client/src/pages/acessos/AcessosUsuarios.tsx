@@ -200,7 +200,7 @@ export default function AcessosUsuarios() {
       <div className="hidden sm:block">
       <Tabela legenda="Usuários do workspace">
         <thead>
-          <tr className="border-b border-input text-xs uppercase tracking-wider text-muted-foreground">
+          <tr className="border-b border-border bg-muted/60 text-xs text-muted-foreground">
             <Th>Nome</Th>
             <Th>E-mail</Th>
             <Th>Grupos</Th>

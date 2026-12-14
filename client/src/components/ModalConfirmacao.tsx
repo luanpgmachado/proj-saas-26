@@ -49,8 +49,8 @@ export default function ModalConfirmacao({
               className={[
                 "h-10 px-4 rounded-md text-sm font-medium shadow-card-sm transition-smooth focus-ring disabled:opacity-60",
                 varianteConfirmar === "destrutivo"
-                  ? "bg-destructive text-destructive-foreground hover:brightness-[0.98]"
-                  : "bg-primary text-primary-foreground hover:brightness-[0.98]",
+                  ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  : "bg-primary text-primary-foreground hover:bg-brand-2",
               ].join(" ")}
             >
               {confirmando ? "Processando..." : textoConfirmar}

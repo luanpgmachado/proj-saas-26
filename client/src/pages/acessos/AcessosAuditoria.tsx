@@ -92,7 +92,7 @@ export default function AcessosAuditoria() {
       <div className="hidden sm:block">
       <Tabela legenda="Trilha de auditoria de acessos">
         <thead>
-          <tr className="border-b border-input text-xs uppercase tracking-wider text-muted-foreground">
+          <tr className="border-b border-border bg-muted/60 text-xs text-muted-foreground">
             <Th>Quando</Th>
             <Th>Quem</Th>
             <Th>Ação</Th>

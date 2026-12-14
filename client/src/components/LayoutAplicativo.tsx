@@ -62,7 +62,7 @@ export function LayoutAplicativo({ children }: Props) {
     <div className="flex min-h-screen w-full bg-background">
       {/* Primeiro elemento focável da página (antes da sidebar). */}
       <a
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:shadow-card focus-ring"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:shadow-card-lg focus:border focus:border-border focus-ring"
         href="#conteudo"
       >
         Pular para o conteúdo

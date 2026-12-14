@@ -342,7 +342,7 @@ export default function Investments() {
                 <div className="mt-3 overflow-x-auto relative">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-xs text-muted-foreground uppercase tracking-wider">
+                      <tr className="text-xs text-muted-foreground bg-muted/60 border-b border-border">
                         <th scope="col" className="text-left font-medium px-4 py-2">Data</th>
                         <th scope="col" className="text-right font-medium px-4 py-2">Valor</th>
                         <th scope="col" className="text-right font-medium px-4 py-2 w-24"><span className="sr-only">Ações</span></th>
@@ -440,7 +440,7 @@ export default function Investments() {
                       ) : (
                         <table className="w-full text-sm">
                           <thead>
-                            <tr className="text-xs text-muted-foreground uppercase tracking-wider">
+                            <tr className="text-xs text-muted-foreground bg-muted/60 border-b border-border">
                               <th scope="col" className="text-left font-medium px-4 py-2">Data</th>
                               <th scope="col" className="text-right font-medium px-4 py-2">Valor</th>
                               <th scope="col" className="text-right font-medium px-4 py-2 w-24"><span className="sr-only">Ações</span></th>

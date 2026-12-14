@@ -430,3 +430,15 @@
   - Canonico: `UX_BLUEPRINT.md`.
 - **Check:** tsc, `npm run build`, `npm test` (87/87). Sem prints em 390px: sem navegador disponivel na nuvem.
 - **Act / pendencias:** teste no iPhone (app instalado) pelo Luan. Recorrencias, Metas e Investimentos seguem com tabela que rola dentro do cartao.
+
+## 2026-12-14 - DEV-449 - Visual no brand LifeStack (tirar a "cara de IA")
+- **Plan:** pedido do Luan: o front-end estava com cara de template de IA (azul padrao shadcn, Inter, sombras em camadas, icone colorido em cada cartao, rotulos em caixa alta, frase generica no fim do Dashboard). Aplicar o brand board LifeStack v1.0 sem mudar telas, fluxos, contrato ou o layout mobile aprovado (DEV-448).
+- **Do:**
+  - `client/src/index.css` + `tailwind.config.ts`: tokens do brand (verde `#0E4D45` dominante, `#147066`, `#3DB8A6`, ambar `#D98E12` so acento, fundo `#FAF8F3`, texto `#17201D`); cartoes com borda e sem sombra; transicao so de cor; fontes Plus Jakarta Sans (titulos, `font-display`) e Public Sans (texto) via `@fontsource-variable`, no lugar da Inter.
+  - Menu lateral em verde profundo; item ativo com regua luminosa; seletor de competencia adaptado ao fundo escuro.
+  - `CartaoMetrica`: sem icone, marcador de cor + valor em Plus Jakarta Sans. Dashboard: subtitulo com o mes por extenso, dia do vencimento em destaque na lista, sem o card de "insight".
+  - Rotulos e cabecalhos de tabela em caixa normal; paleta de categorias em harmonia com o brand (`lib/cores.ts`).
+  - Logo, favicon, icones do PWA e `theme_color` no verde do brand (porta em ambar); cache do service worker v2 para trocar os icones.
+  - Canonico: `UX_BLUEPRINT.md` (Layout 3.1).
+- **Check:** tsc, `npm run build`, `npm test`. Prints antes/depois: ver PR.
+- **Act / pendencias:** conferir no iPhone (PWA) e no desktop; icone na tela inicial so troca ao reinstalar o app. Merge e deploy com o Luan.
