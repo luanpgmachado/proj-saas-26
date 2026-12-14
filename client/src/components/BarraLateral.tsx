@@ -68,7 +68,7 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
   const navPrincipal: ItemNav[] = useMemo(
     () =>
       [
-        { href: "/", titulo: "Dashboard", Icone: LayoutDashboard },
+        { href: "/", titulo: "Visão do mês", Icone: LayoutDashboard },
         { href: "/transactions", titulo: "Lançamentos", Icone: Receipt },
         { href: "/recurrences", titulo: "Recorrências", Icone: Repeat },
         { href: "/annual", titulo: "Panorama Anual", Icone: LineChart },
@@ -82,7 +82,7 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
     () =>
       [
         { href: "/categories", titulo: "Categorias", Icone: Tags },
-        { href: "/payment-methods", titulo: "Métodos de Pagamento", Icone: CreditCard },
+        { href: "/payment-methods", titulo: "Formas de pagamento", Icone: CreditCard },
       ].filter((item) => podeAbrirRota(item.href, pode)),
     [pode]
   );
@@ -121,7 +121,7 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
         <Logo fundo="escuro" />
         {recolhida ? null : (
           <span className="flex flex-col min-w-0">
-            <span className="font-display font-semibold text-sidebar-primary-foreground text-[15px] tracking-tight">Finança Familiar</span>
+            <span className="font-display font-semibold text-sidebar-primary-foreground text-[15px] tracking-tight">Meu Controle</span>
             {usuario?.workspace ? (
               <span className="text-xs text-sidebar-muted truncate" title={usuario.workspace.name}>
                 {usuario.workspace.name}
@@ -150,7 +150,7 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
           <ChevronLeft
             className={[
               "transition-smooth",
-              recolhida ? "w-4.5 h-4.5 rotate-180" : "w-4 h-4",
+              recolhida ? "w-[18px] h-[18px] rotate-180" : "w-4 h-4",
             ].join(" ")}
           />
         </button>
@@ -193,13 +193,18 @@ export function BarraLateral({ gavetaAberta = false, aoFecharGaveta }: Props) {
           <button
             type="button"
             onClick={() => sair()}
-            className="w-8 h-8 shrink-0 flex items-center justify-center rounded-md text-sidebar-muted hover:text-sidebar-accent-foreground hover:bg-sidebar-accent transition-smooth focus-ring"
+            className={[
+              "h-10 shrink-0 flex items-center justify-center gap-2 rounded-md text-sm font-medium text-sidebar-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent transition-smooth focus-ring",
+              recolhida ? "w-10" : "px-3",
+            ].join(" ")}
             aria-label="Sair"
+            title="Sair"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+            {recolhida ? null : <span>Sair</span>}
           </button>
         </div>
-        <div className="flex justify-center" aria-label="Competência mensal">
+        <div className="flex justify-center" aria-label="Mês">
           <SeletorCompetenciaMensal recolhida={recolhida} />
         </div>
       </footer>

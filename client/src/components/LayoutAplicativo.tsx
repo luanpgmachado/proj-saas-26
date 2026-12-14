@@ -95,7 +95,7 @@ export function LayoutAplicativo({ children }: Props) {
             </button>
             <div className="flex items-center gap-2 min-w-0">
               <Logo className="w-7 h-7 shrink-0" />
-              <span className="font-semibold text-sm tracking-tight truncate">Finança Familiar</span>
+              <span className="font-semibold text-sm tracking-tight truncate">Meu Controle</span>
             </div>
             {ROTAS_COM_COMPETENCIA.has(location) ? (
               <div className="ml-auto">

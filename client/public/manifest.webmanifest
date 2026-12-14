@@ -1,7 +1,7 @@
 {
-  "name": "Finança Familiar",
-  "short_name": "Finanças",
-  "description": "Controle financeiro familiar: lançamentos, recorrências, metas e panorama anual.",
+  "name": "Meu Controle",
+  "short_name": "Meu Controle",
+  "description": "Meu Controle: o controle financeiro da sua família, mês a mês.",
   "lang": "pt-BR",
   "id": "/",
   "start_url": "/",

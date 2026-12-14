@@ -42,7 +42,10 @@ export default function ResetPassword() {
     return (
       <main className="min-h-screen w-full flex items-center justify-center bg-background p-safe-4">
         <div className="surface-card w-full max-w-[360px] p-6 text-center">
-          <p role="alert" className="text-sm text-destructive">Link inválido ou expirado.</p>
+          <p role="alert" className="text-sm text-foreground mb-4">Este link não vale mais. Links de redefinição expiram depois de um tempo e só funcionam uma vez.</p>
+          <button type="button" onClick={() => navigate("/esqueci-senha")} className="btn btn-primario w-full">
+            Pedir um novo link
+          </button>
         </div>
       </main>
     );

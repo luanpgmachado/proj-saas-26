@@ -1,4 +1,8 @@
-import { formatarData } from "../lib/formato";
+import { formatarData, hojeISO } from "../lib/formato";
+import { EstadoVazio } from "../components/EstadoVazio";
+import { ErroCarregar } from "../components/ErroCarregar";
+import { Stacky } from "../components/Stacky";
+import { useAviso } from "../context/AvisoContext";
 import Modal from "../components/Modal";
 import { useState, useEffect } from "react";
 import { api } from "../lib/api";
@@ -27,6 +31,7 @@ type Contribution = {
 
 export default function Goals() {
   const { pode } = useAuth();
+  const { avisar } = useAviso();
   const podeEditar = pode("goals.write");
   const [goals, setGoals] = useState<Goal[]>([]);
   const [contributions, setContributions] = useState<Record<number, Contribution[]>>({});
@@ -44,9 +49,19 @@ export default function Goals() {
   const [confirmarExclusaoMeta, setConfirmarExclusaoMeta] = useState<number | null>(null);
   const [confirmarExclusaoAporte, setConfirmarExclusaoAporte] = useState<number | null>(null);
   const [excluindo, setExcluindo] = useState(false);
+  const [erroForm, setErroForm] = useState("");
+  const [falhouCarregar, setFalhouCarregar] = useState(false);
+  const [carregou, setCarregou] = useState(false);
 
   const carregarDados = () => {
-    api.getGoals().then(setGoals).catch(console.error);
+    setFalhouCarregar(false);
+    api
+      .getGoals()
+      .then((lista) => {
+        setGoals(lista);
+        setCarregou(true);
+      })
+      .catch(() => setFalhouCarregar(true));
   };
 
   useEffect(() => {
@@ -58,26 +73,33 @@ export default function Goals() {
       setExpandedGoal(null);
       return;
     }
-    const contribs = await api.getGoalContributions(goalId);
-    setContributions((prev) => ({ ...prev, [goalId]: contribs }));
-    setExpandedGoal(goalId);
+    try {
+      const contribs = await api.getGoalContributions(goalId);
+      setContributions((prev) => ({ ...prev, [goalId]: contribs }));
+      setExpandedGoal(goalId);
+    } catch (err) {
+      avisar(err instanceof Error ? err.message : "Não consegui abrir o histórico. Tente de novo.", "erro");
+    }
   };
 
   const abrirNovaMeta = () => {
     setEditandoMeta(null);
     setFormMeta({ name: "", targetCents: "" });
+    setErroForm("");
     setModalMeta(true);
   };
 
   const abrirEditarMeta = (g: Goal) => {
     setEditandoMeta(g);
     setFormMeta({ name: g.name, targetCents: (g.targetCents / 100).toString() });
+    setErroForm("");
     setModalMeta(true);
   };
 
   const salvarMeta = async (e: React.FormEvent) => {
     e.preventDefault();
     setSalvandoMeta(true);
+    setErroForm("");
     try {
       const data = { name: formMeta.name, targetCents: Math.round(parseFloat(formMeta.targetCents) * 100) };
       if (editandoMeta) {
@@ -86,9 +108,10 @@ export default function Goals() {
         await api.createGoal(data);
       }
       setModalMeta(false);
+      avisar(editandoMeta ? "Meta atualizada." : "Meta criada. Agora é só ir guardando.");
       carregarDados();
     } catch (err) {
-      console.error(err);
+      setErroForm(err instanceof Error ? err.message : "Não foi possível salvar. Tente de novo.");
     } finally {
       setSalvandoMeta(false);
     }
@@ -100,18 +123,21 @@ export default function Goals() {
     try {
       await api.deleteGoal(confirmarExclusaoMeta);
       setConfirmarExclusaoMeta(null);
+      avisar("Meta excluída.");
       carregarDados();
       setExpandedGoal(null);
     } catch (err) {
-      console.error(err);
+      setConfirmarExclusaoMeta(null);
+      avisar(err instanceof Error ? err.message : "Não consegui excluir. Tente de novo.", "erro");
     } finally {
       setExcluindo(false);
     }
   };
 
   const abrirAporte = (goalId: number) => {
-    const hoje = new Date().toISOString().split("T")[0];
-    setFormAporte({ date: hoje, amountCents: "" });
+    // Data local, não UTC: à noite o "hoje" em UTC já seria amanhã.
+    setFormAporte({ date: hojeISO(), amountCents: "" });
+    setErroForm("");
     setModalAporte(goalId);
   };
 
@@ -119,19 +145,22 @@ export default function Goals() {
     e.preventDefault();
     if (!modalAporte) return;
     setSalvandoAporte(true);
+    setErroForm("");
     try {
       await api.createGoalContribution(modalAporte, {
         date: formAporte.date,
         amountCents: Math.round(parseFloat(formAporte.amountCents) * 100),
       });
+      const metaId = modalAporte;
       setModalAporte(null);
+      avisar("Valor guardado na meta.");
       carregarDados();
-      if (expandedGoal === modalAporte) {
-        const contribs = await api.getGoalContributions(modalAporte);
-        setContributions((prev) => ({ ...prev, [modalAporte]: contribs }));
+      if (expandedGoal === metaId) {
+        const contribs = await api.getGoalContributions(metaId);
+        setContributions((prev) => ({ ...prev, [metaId]: contribs }));
       }
     } catch (err) {
-      console.error(err);
+      setErroForm(err instanceof Error ? err.message : "Não foi possível guardar. Tente de novo.");
     } finally {
       setSalvandoAporte(false);
     }
@@ -143,13 +172,15 @@ export default function Goals() {
     try {
       await api.deleteGoalContribution(confirmarExclusaoAporte);
       setConfirmarExclusaoAporte(null);
+      avisar("Registro removido da meta.");
       carregarDados();
       if (expandedGoal) {
         const contribs = await api.getGoalContributions(expandedGoal);
         setContributions((prev) => ({ ...prev, [expandedGoal]: contribs }));
       }
     } catch (err) {
-      console.error(err);
+      setConfirmarExclusaoAporte(null);
+      avisar(err instanceof Error ? err.message : "Não consegui remover. Tente de novo.", "erro");
     } finally {
       setExcluindo(false);
     }
@@ -158,8 +189,8 @@ export default function Goals() {
   return (
     <div>
       <CabecalhoConteudo
-        titulo="Metas Financeiras"
-        subtitulo="Acompanhe progresso e aportes"
+        titulo="Metas"
+        subtitulo="O que você quer juntar e quanto já guardou"
         acaoDireita={
           podeEditar ? (
             <button
@@ -167,15 +198,31 @@ export default function Goals() {
               className="btn btn-primario"
               onClick={abrirNovaMeta}
             >
-              <Plus className="w-4 h-4" />
-              Nova Meta
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Nova meta
             </button>
           ) : null
         }
       />
 
-      {goals.length === 0 ? (
-        <div className="surface-card-sm p-6 text-sm text-muted-foreground">Nenhuma meta cadastrada.</div>
+      {falhouCarregar ? <ErroCarregar oQue="as metas" aoTentarDeNovo={carregarDados} /> : null}
+
+      {goals.length === 0 && carregou && !falhouCarregar ? (
+        <div className="surface-card">
+          <EstadoVazio
+            humor="feliz"
+            titulo="Você ainda não tem metas"
+            texto="Uma viagem, uma reserva de emergência, uma entrada: dê um nome ao objetivo e vá guardando aos poucos."
+            acao={
+              podeEditar ? (
+                <button type="button" className="btn btn-primario" onClick={abrirNovaMeta}>
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  Criar a primeira meta
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
       ) : (
         <div className="space-y-4">
           {goals.map((goal) => (
@@ -184,7 +231,7 @@ export default function Goals() {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold truncate">{goal.name}</p>
                   <p className="text-xs text-muted-foreground mt-1 tabular-nums">
-                    {formatCurrency(goal.currentCents)} de {formatCurrency(goal.targetCents)}
+                    Você já guardou {formatCurrency(goal.currentCents)} de {formatCurrency(goal.targetCents)}
                   </p>
                 </div>
                 {podeEditar ? (
@@ -208,23 +255,38 @@ export default function Goals() {
               </div>
 
               <div className="mt-4">
-                <div className="h-2 rounded-full bg-muted overflow-hidden border border-border">
+                <div
+                  className="h-2 rounded-full bg-muted overflow-hidden"
+                  role="progressbar"
+                  aria-label={`Progresso da meta ${goal.name}`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(Math.max(0, Math.min(100, goal.progressPercent ?? 0)))}
+                >
                   <div
-                    className="h-full bg-primary"
+                    className="h-full rounded-full bg-primary"
                     style={{ width: `${Math.max(0, Math.min(100, goal.progressPercent ?? 0))}%` }}
                   />
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-3">
-                  <span className="text-xs text-muted-foreground">
-                    Progresso: <span className="font-medium tabular-nums text-foreground">{Math.round(goal.progressPercent)}%</span>
-                  </span>
+                  {goal.progressPercent >= 100 ? (
+                    <span className="flex items-center gap-2 text-sm font-medium text-success">
+                      <Stacky humor="comemorando" className="w-6 h-8" />
+                      Meta alcançada. Parabéns!
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      <span className="font-medium tabular-nums text-foreground">{Math.round(goal.progressPercent)}%</span> do caminho
+                      {" "}· faltam <span className="tabular-nums">{formatCurrency(Math.max(goal.targetCents - goal.currentCents, 0))}</span>
+                    </span>
+                  )}
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       className="btn btn-secundario btn-sm"
                       onClick={() => carregarContribuicoes(goal.id)}
                     >
-                      {expandedGoal === goal.id ? "Ocultar Aportes" : "Ver Aportes"}
+                      {expandedGoal === goal.id ? "Ocultar histórico" : "Ver histórico"}
                     </button>
                     {podeEditar ? (
                       <button
@@ -232,7 +294,7 @@ export default function Goals() {
                         className="btn btn-primario btn-sm"
                         onClick={() => abrirAporte(goal.id)}
                       >
-                        + Aporte
+                        + Guardar dinheiro
                       </button>
                     ) : null}
                   </div>
@@ -241,10 +303,10 @@ export default function Goals() {
                 {expandedGoal === goal.id && contributions[goal.id] ? (
                   <div className="mt-5 surface-card-sm p-4">
                     <div className="flex items-center justify-between">
-                      <p className="text-sm font-semibold">Aportes</p>
+                      <p className="text-sm font-semibold">Quanto você já guardou</p>
                     </div>
                     {contributions[goal.id].length === 0 ? (
-                      <p className="text-sm text-muted-foreground mt-2">Nenhum aporte realizado.</p>
+                      <p className="text-sm text-muted-foreground mt-2">Você ainda não guardou nada nesta meta. Use “Guardar dinheiro” para registrar o primeiro valor.</p>
                     ) : (
                       <div className="mt-3 overflow-x-auto relative">
                         <table className="w-full text-sm">
@@ -270,7 +332,7 @@ export default function Goals() {
                                   {podeEditar ? (
                                     <button
                                       type="button"
-                                      className="text-sm font-medium text-destructive hover:underline underline-offset-4"
+                                      className="text-sm font-medium text-destructive hover:underline underline-offset-4 px-2 py-3 focus-ring rounded-md"
                                       onClick={() => setConfirmarExclusaoAporte(c.id)}
                                     >
                                       Excluir
@@ -292,14 +354,14 @@ export default function Goals() {
       )}
 
       {modalMeta ? (
-        <Modal aoFechar={() => setModalMeta(false)} rotulo={editandoMeta ? "Editar Meta" : "Nova Meta"} largura="max-w-[520px]">
+        <Modal fecharAoClicarFora={false} aoFechar={() => setModalMeta(false)} rotulo={editandoMeta ? "Editar meta" : "Nova meta"} largura="max-w-[520px]">
           <div className="p-0">
             <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
-              <h3 className="text-lg font-semibold">{editandoMeta ? "Editar Meta" : "Nova Meta"}</h3>
+              <h3 className="text-lg font-semibold">{editandoMeta ? "Editar meta" : "Nova meta"}</h3>
               <button
                 type="button"
                 onClick={() => setModalMeta(false)}
-                className="p-2 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
+                className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
                 aria-label="Fechar"
               >
                 <X className="w-4 h-4" />
@@ -309,7 +371,7 @@ export default function Goals() {
             <form onSubmit={salvarMeta} className="px-6 py-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="sm:col-span-2">
-                  <span className="block text-xs font-medium text-muted-foreground mb-1">Nome</span>
+                  <span className="block text-xs font-medium text-muted-foreground mb-1">Nome da meta</span>
                   <input
                     type="text"
                     value={formMeta.name}
@@ -320,7 +382,7 @@ export default function Goals() {
                 </label>
 
                 <label className="sm:col-span-2">
-                  <span className="block text-xs font-medium text-muted-foreground mb-1">Valor alvo (R$)</span>
+                  <span className="block text-xs font-medium text-muted-foreground mb-1">Quanto você quer juntar (R$)</span>
                   <input
                     type="number"
                     step="0.01"
@@ -332,6 +394,8 @@ export default function Goals() {
                   />
                 </label>
               </div>
+
+              {erroForm ? <p role="alert" className="mt-4 text-sm font-medium text-destructive">{erroForm}</p> : null}
 
               <div className="flex items-center justify-end gap-2 mt-6">
                 <button
@@ -355,14 +419,14 @@ export default function Goals() {
       ) : null}
 
       {modalAporte !== null ? (
-        <Modal aoFechar={() => setModalAporte(null)} rotulo="Novo Aporte" largura="max-w-[520px]">
+        <Modal fecharAoClicarFora={false} aoFechar={() => setModalAporte(null)} rotulo="Guardar dinheiro" largura="max-w-[520px]">
           <div className="p-0">
             <div className="px-6 pt-6 pb-0 flex items-center justify-between gap-4">
-              <h3 className="text-lg font-semibold">Novo Aporte</h3>
+              <h3 className="text-lg font-semibold">Guardar dinheiro na meta</h3>
               <button
                 type="button"
                 onClick={() => setModalAporte(null)}
-                className="p-2 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
+                className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-smooth focus-ring"
                 aria-label="Fechar"
               >
                 <X className="w-4 h-4" />
@@ -395,6 +459,8 @@ export default function Goals() {
                 </label>
               </div>
 
+              {erroForm ? <p role="alert" className="mt-4 text-sm font-medium text-destructive">{erroForm}</p> : null}
+
               <div className="flex items-center justify-end gap-2 mt-6">
                 <button
                   type="button"
@@ -418,8 +484,8 @@ export default function Goals() {
 
       <ModalConfirmacao
         aberto={confirmarExclusaoMeta !== null}
-        titulo="Excluir Meta"
-        mensagem="Tem certeza que deseja excluir esta meta? Todos os aportes serão removidos."
+        titulo="Excluir meta"
+        mensagem="Excluir esta meta? O histórico de valores guardados nela também será apagado. Não dá para desfazer."
         aoConfirmar={excluirMeta}
         aoCancelar={() => setConfirmarExclusaoMeta(null)}
         confirmando={excluindo}
@@ -427,8 +493,8 @@ export default function Goals() {
 
       <ModalConfirmacao
         aberto={confirmarExclusaoAporte !== null}
-        titulo="Excluir Aporte"
-        mensagem="Tem certeza que deseja excluir este aporte?"
+        titulo="Remover valor guardado"
+        mensagem="Remover este valor da meta? O progresso da meta diminui."
         aoConfirmar={excluirAporte}
         aoCancelar={() => setConfirmarExclusaoAporte(null)}
         confirmando={excluindo}

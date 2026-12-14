@@ -28,6 +28,19 @@
 - Datas ao usuario: `dd/mm/aaaa` (helper unico `formatarData`); `dd/mm` apenas em listas compactas do Dashboard. Nunca ISO.
 - PWA: `theme_color` e icones em `#0E4D45` com a porta em ambar (`scripts/pwa/gerar-icones.py`).
 
+## Layout 3.2 — linguagem simples e estados (plano da critica Impeccable, 2026-12-14)
+Publico: pessoa leiga em financas. Nome do produto: **Meu Controle** (header, `<title>`, manifest do PWA, login). API e schema seguem com nomes tecnicos; so a UX muda de vocabulario.
+- Vocabulario (UX em PT-BR): "Dashboard" → **Visao do mes**; "Competencia" → **Mes**; "Metodo de pagamento" → **Forma de pagamento**; "Aporte" → **Guardar dinheiro**; "Gerar Mes" → **Criar lancamentos do mes**; "Atrasado" → **Venceu** (chip "Vencidos"); "Deletar" → **Excluir**; "Receita/Despesa" → **Entrada/Saida**; "Grupo" (lancamento) → **Como se repete?**.
+- Visao do mes: a resposta principal e **"Falta pagar"** (bloco de destaque em verde, com barra da parte ja paga). Abaixo, tres numeros: Entrou, Saiu ou vai sair, Sobra (ou Faltam para cobrir). Categorias em **barras ordenadas por valor** (substitui o grafico de rosca). Proximas contas: "venceu ha N dias / vence em N dias", valor na cor do texto e botao **Paguei**.
+- Lancamentos: tabela com 5 colunas (Data, Descricao com categoria e forma de pagamento na segunda linha, Situacao, Valor, Acoes). A situacao (Pago/Pendente/Venceu) e o proprio botao que alterna pago/pendente. Saida na cor do texto com "−", entrada em verde com "+"; vermelho so para o que exige acao (Venceu). Acoes sempre visiveis, alvo de toque >= 40px.
+- Feedback: toda acao que grava mostra aviso no rodape (`AvisoContext`: sucesso 4 s, erro 8 s, `role` status/alert). Erro de carregamento mostra `ErroCarregar` com "Tentar de novo", nunca R$ 0,00 como se fosse o valor real. Erro de formulario aparece dentro do modal. Mensagens sem codigo HTTP.
+- Modais de formulario nao fecham ao clicar fora (evita perder o que foi digitado); confirmacoes e avisos continuam fechando.
+- Exclusao pede confirmacao dizendo o que sera excluido. Sem "desfazer" por enquanto (exigiria nova rota na API).
+- Datas "de hoje" usam a data local do navegador (`hojeISO`), nunca `toISOString` (UTC).
+- Estados vazios com o Stacky (`EstadoVazio`): dizem o que falta e oferecem o proximo passo. Pagina inexistente mostra "Nao encontrei essa pagina".
+- Login: acesso somente por convite (sem link "Criar conta"); links "Esqueci minha senha"; link de redefinicao invalido oferece "Pedir um novo link".
+- Cartao de credito: o tipo "Cartao de credito" define que e cartao (sem checkbox separado).
+
 ## Navegacao Global (Layout)
 - App usa **menu lateral** (sidebar) — reduz abas no topo, agrupa funcionalidades.
 - Estrutura de tela (sempre):
@@ -218,7 +231,7 @@
 - Se a API recusar por ser o ultimo dono/administrador, mostrar o motivo e orientar a transferir antes.
 
 ## PWA no iPhone (v2.0.0)
-- Instalavel pela tela inicial: manifest com nome "Finança Familiar", icones, `display: standalone`, cor de tema = `--brand`.
+- Instalavel pela tela inicial: manifest com nome "Meu Controle", icones, `display: standalone`, cor de tema = `--brand`.
 - Respeita area segura (notch e barra inferior) com `env(safe-area-inset-*)`.
 - Service worker minimo, do proprio dominio: guarda so arquivos estaticos (`/assets`, icones) e a casca da pagina para abrir sem internet; nunca guarda `/api` nem dados financeiros.
 - Login persistente: o app renova o acesso sem pedir login de novo enquanto o refresh token for valido; ao expirar, volta ao login.

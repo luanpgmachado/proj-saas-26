@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { Logo } from "../components/Logo";
+import { Stacky } from "../components/Stacky";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
@@ -18,7 +19,7 @@ export default function Login() {
     try {
       await entrar(email, senha);
     } catch (err) {
-      setErro(err instanceof Error ? err.message : "Erro ao entrar");
+      setErro(err instanceof Error ? err.message : "Não consegui entrar. Confira o e-mail e a senha e tente de novo.");
     } finally {
       setEnviando(false);
     }
@@ -29,13 +30,18 @@ export default function Login() {
       <form onSubmit={aoSubmeter} className="surface-card w-full max-w-[380px] p-7 border-t-4 border-t-primary">
         <div className="flex items-center gap-3 mb-5">
           <Logo className="w-10 h-10" />
-          <h1 className="text-xl font-semibold">Finança Familiar</h1>
+          <h1 className="font-display text-xl font-semibold">Meu Controle</h1>
         </div>
-        <p className="text-sm text-foreground mb-1">Suas finanças da casa, mês a mês, em uma planilha clara.</p>
-        <p className="text-sm text-muted-foreground mb-6">Entre com sua conta.</p>
+        <div className="flex items-center gap-3 mb-6">
+          <Stacky humor="feliz" className="w-10 h-14 shrink-0" />
+          <div>
+            <p className="text-sm font-medium text-foreground">Que bom te ver por aqui.</p>
+            <p className="text-sm text-muted-foreground">Entre para ver como está o mês da casa.</p>
+          </div>
+        </div>
 
         <label className="block mb-4">
-          <span className="block text-xs font-medium text-muted-foreground mb-1">Email</span>
+          <span className="block text-xs font-medium text-muted-foreground mb-1">E-mail</span>
           <input
             type="email"
             autoComplete="username"
@@ -70,12 +76,10 @@ export default function Login() {
         </button>
 
         <div className="flex items-center justify-between mt-4 text-sm">
-          <Link href="/esqueci-senha" className="text-muted-foreground hover:text-foreground">
-            Esqueceu a senha?
+          <Link href="/esqueci-senha" className="text-primary font-medium hover:underline underline-offset-4 py-2">
+            Esqueci minha senha
           </Link>
-          <Link href="/criar-conta" className="text-muted-foreground hover:text-foreground">
-            Criar conta
-          </Link>
+          <span className="text-muted-foreground">Acesso somente por convite.</span>
         </div>
       </form>
     </main>

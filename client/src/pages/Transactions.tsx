@@ -6,15 +6,25 @@ import ModalConfirmacao from "../components/ModalConfirmacao";
 import type { Transacao } from "../model/transacao";
 import { alternarPagoOptimista } from "../service/transacoes.service";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
+import { EstadoVazio } from "../components/EstadoVazio";
+import { ErroCarregar } from "../components/ErroCarregar";
 import { useCompetenciaMensal } from "../context/CompetenciaMensalContext";
 import { useAuth } from "../context/AuthContext";
-import { Search, Plus, Pencil, Trash2, Check } from "lucide-react";
+import { useAviso } from "../context/AvisoContext";
+import { Search, Plus, Pencil, Trash2, Check, Clock, AlertCircle } from "lucide-react";
 import { formatarData, hojeISO, plural } from "../lib/formato";
 import { Selo } from "../components/Selo";
 import { Th } from "../components/Tabela";
 
 const formatCurrency = (cents: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
+
+// "2026-12" -> "dezembro de 2026"
+const mesPorExtenso = (competencia: string) => {
+  const [ano, mes] = competencia.split("-").map(Number);
+  if (!ano || !mes) return "";
+  return new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date(ano, mes - 1, 1));
+};
 
 type Categoria = {
   id: number;
@@ -27,22 +37,26 @@ type MetodoPagamento = { id: number; name: string };
 
 type ChipStatus = "todos" | "pagos" | "pendentes" | "atrasados";
 
+const FILTROS_VAZIOS = { categoryId: "", methodId: "", type: "" };
 
 export default function Transactions() {
   const { competenciaMensal } = useCompetenciaMensal();
   const { pode } = useAuth();
+  const { avisar } = useAviso();
   const podeEditar = pode("transactions.write");
   const [transactions, setTransactions] = useState<Transacao[]>([]);
   const [categories, setCategories] = useState<Categoria[]>([]);
   const [methods, setMethods] = useState<MetodoPagamento[]>([]);
-  const [filters, setFilters] = useState({ categoryId: "", methodId: "", type: "" });
+  const [filters, setFilters] = useState(FILTROS_VAZIOS);
+  const [carregou, setCarregou] = useState(false);
+  const [falhou, setFalhou] = useState(false);
 
   const [chip, setChip] = useState<ChipStatus>("todos");
   const [busca, setBusca] = useState("");
 
   const [modalAberto, setModalAberto] = useState(false);
   const [transacaoEditando, setTransacaoEditando] = useState<Transacao | null>(null);
-  const [confirmarExclusao, setConfirmarExclusao] = useState<number | null>(null);
+  const [confirmarExclusao, setConfirmarExclusao] = useState<Transacao | null>(null);
   const [excluindo, setExcluindo] = useState(false);
 
   const [atualizandoPagoPorId, setAtualizandoPagoPorId] = useState<Record<number, boolean>>({});
@@ -53,12 +67,19 @@ export default function Transactions() {
     if (filters.categoryId) params.categoryId = filters.categoryId;
     if (filters.methodId) params.methodId = filters.methodId;
     if (filters.type) params.type = filters.type;
-    api.getTransactions(params).then(setTransactions).catch(console.error);
+    setFalhou(false);
+    api
+      .getTransactions(params)
+      .then((lista) => {
+        setTransactions(lista);
+        setCarregou(true);
+      })
+      .catch(() => setFalhou(true));
   };
 
   useEffect(() => {
-    api.getCategories().then(setCategories).catch(console.error);
-    api.getPaymentMethods().then(setMethods).catch(console.error);
+    api.getCategories().then(setCategories).catch(() => setCategories([]));
+    api.getPaymentMethods().then(setMethods).catch(() => setMethods([]));
   }, []);
 
   useEffect(() => {
@@ -139,13 +160,17 @@ export default function Transactions() {
 
   const excluir = async () => {
     if (!confirmarExclusao) return;
+    const alvo = confirmarExclusao;
     setExcluindo(true);
     try {
-      await api.deleteTransaction(confirmarExclusao);
+      await api.deleteTransaction(alvo.id);
       setConfirmarExclusao(null);
+      avisar(`"${alvo.description}" excluído.`);
       carregarTransacoes();
     } catch (err) {
-      console.error(err);
+      // A confirmação fecha; o erro vai para um aviso visível em vez de ficar só no console.
+      setConfirmarExclusao(null);
+      avisar(err instanceof Error ? err.message : "Não foi possível excluir. Tente de novo.", "erro");
     } finally {
       setExcluindo(false);
     }
@@ -162,21 +187,28 @@ export default function Transactions() {
         setTransacoes: setTransactions,
         atualizarTransacao: (transacaoId, patch) => api.updateTransaction(transacaoId, patch),
       });
+      avisar(marcar ? "Marcado como pago." : "Voltou para pendente.");
     } catch (err: any) {
-      const mensagem = err?.message ? String(err.message) : "Erro ao atualizar.";
+      const mensagem = err?.message ? String(err.message) : "Não consegui atualizar. Tente de novo.";
       setErroPagoPorId((prev) => ({ ...prev, [id]: mensagem }));
     } finally {
       setAtualizandoPagoPorId((prev) => ({ ...prev, [id]: false }));
     }
   };
 
-  const limparFiltros = () => setFilters({ categoryId: "", methodId: "", type: "" });
+  const limparFiltros = () => {
+    setFilters(FILTROS_VAZIOS);
+    setChip("todos");
+    setBusca("");
+  };
+
+  const temFiltroAtivo = !!(filters.categoryId || filters.methodId || filters.type || chip !== "todos" || busca.trim());
 
   const chips: { label: string; value: ChipStatus }[] = [
     { label: "Todos", value: "todos" },
     { label: "Pagos", value: "pagos" },
     { label: "Pendentes", value: "pendentes" },
-    { label: "Atrasados", value: "atrasados" },
+    { label: "Vencidos", value: "atrasados" },
   ];
 
   const classeTotalGeral =
@@ -186,11 +218,42 @@ export default function Transactions() {
       ? "text-destructive"
       : "text-muted-foreground";
 
+  // Entrada em verde com "+"; saída na cor do texto com "−". A cor de alerta fica só para o status "Venceu".
+  const classeValor = (t: Transacao) => (t.type === "entry" ? "text-success" : "text-foreground");
+  const textoValor = (t: Transacao) => `${t.type === "entry" ? "+" : "−"} ${formatCurrency(t.amountCents)}`;
+
+  // Um único controle de status por saída: mostra o estado e, ao clicar, alterna pago/pendente.
+  const renderStatus = (t: Transacao) => {
+    if (t.type !== "exit") return <span className="text-xs text-muted-foreground">Entrada</span>;
+    const pago = !!t.isPaid;
+    const venceu = !pago && String(t.date) < hojeISO();
+    const selo = pago ? (
+      <Selo tom="sucesso" Icone={Check}>Pago</Selo>
+    ) : venceu ? (
+      <Selo tom="perigo" Icone={AlertCircle}>Venceu</Selo>
+    ) : (
+      <Selo tom="alerta" Icone={Clock}>Pendente</Selo>
+    );
+    if (!podeEditar) return selo;
+    return (
+      <button
+        type="button"
+        onClick={() => aoAlternarPago(t.id, !pago)}
+        disabled={!!atualizandoPagoPorId[t.id]}
+        className="inline-flex min-h-[44px] items-center rounded-md px-1 focus-ring disabled:opacity-60"
+        aria-label={pago ? `${t.description}: pago. Voltar para pendente` : `${t.description}: ${venceu ? "venceu" : "pendente"}. Marcar como pago`}
+        title={pago ? "Clique para voltar para pendente" : "Clique para marcar como pago"}
+      >
+        {selo}
+      </button>
+    );
+  };
+
   return (
     <div>
       <CabecalhoConteudo
         titulo="Lançamentos"
-        subtitulo="Gerencie suas receitas e despesas"
+        subtitulo={`Tudo o que entrou e saiu em ${mesPorExtenso(competenciaMensal)}`}
         acaoDireita={
           podeEditar ? (
             <button
@@ -198,12 +261,14 @@ export default function Transactions() {
               onClick={abrirNovo}
               className="btn btn-primario"
             >
-              <Plus className="w-4 h-4" />
-              Novo Lançamento
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Novo lançamento
             </button>
           ) : null
         }
       />
+
+      {falhou ? <ErroCarregar oQue="os lançamentos do mês" aoTentarDeNovo={carregarTransacoes} /> : null}
 
       <div className="surface-card-sm p-3 mb-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">
         <div className="flex flex-wrap gap-1.5">
@@ -214,7 +279,7 @@ export default function Transactions() {
               onClick={() => setChip(c.value)}
               aria-pressed={chip === c.value}
               className={[
-                "px-3 py-1.5 rounded-md text-xs font-medium transition-smooth",
+                "min-h-[40px] px-3.5 rounded-md text-sm font-medium transition-smooth focus-ring",
                 chip === c.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary",
               ].join(" ")}
             >
@@ -224,31 +289,32 @@ export default function Transactions() {
         </div>
 
         <div className="relative ml-auto w-full sm:w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
           <input
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             placeholder="Buscar lançamento..."
-            className="w-full h-9 pl-9 pr-3 rounded-md bg-surface border border-input text-sm focus-ring"
+            aria-label="Buscar lançamento"
+            className="campo pl-9"
           />
         </div>
       </div>
 
       <div className="surface-card-sm p-3 mb-4 flex flex-col sm:flex-row items-start sm:items-center gap-5">
         <div>
-          <p className="text-xs font-medium text-muted-foreground">Total Geral</p>
+          <p className="text-xs font-medium text-muted-foreground">Resultado (entradas − saídas)</p>
           <p className={`text-base font-semibold tabular-nums ${classeTotalGeral}`}>
             {formatCurrency(resumoTotais.totalGeralCents)}
           </p>
         </div>
         <div>
-          <p className="text-xs font-medium text-muted-foreground">Total Pago</p>
+          <p className="text-xs font-medium text-muted-foreground">Já pago</p>
           <p className="text-base font-semibold tabular-nums text-success">
             {formatCurrency(resumoTotais.totalPagoCents)}
           </p>
         </div>
         <p className="text-xs text-muted-foreground sm:ml-auto">
-          {plural(listaFiltrada.length, "lançamento", "lançamentos")} na lista filtrada visível.
+          {plural(listaFiltrada.length, "lançamento", "lançamentos")} na lista.
         </p>
       </div>
 
@@ -257,7 +323,7 @@ export default function Transactions() {
           <label className="text-sm">
             <span className="block text-xs font-medium text-muted-foreground mb-1">Categoria</span>
             <select
-              className="w-full h-9 rounded-md bg-surface border border-input px-3 text-sm focus-ring"
+              className="campo"
               value={filters.categoryId}
               onChange={(e) => setFilters({ ...filters, categoryId: e.target.value })}
             >
@@ -271,13 +337,13 @@ export default function Transactions() {
           </label>
 
           <label className="text-sm">
-            <span className="block text-xs font-medium text-muted-foreground mb-1">Método</span>
+            <span className="block text-xs font-medium text-muted-foreground mb-1">Forma de pagamento</span>
             <select
-              className="w-full h-9 rounded-md bg-surface border border-input px-3 text-sm focus-ring"
+              className="campo"
               value={filters.methodId}
               onChange={(e) => setFilters({ ...filters, methodId: e.target.value })}
             >
-              <option value="">Todos</option>
+              <option value="">Todas</option>
               {methods.map((m) => (
                 <option key={m.id} value={String(m.id)}>
                   {m.name}
@@ -287,9 +353,9 @@ export default function Transactions() {
           </label>
 
           <label className="text-sm">
-            <span className="block text-xs font-medium text-muted-foreground mb-1">Tipo</span>
+            <span className="block text-xs font-medium text-muted-foreground mb-1">Entrada ou saída</span>
             <select
-              className="w-full h-9 rounded-md bg-surface border border-input px-3 text-sm focus-ring"
+              className="campo"
               value={filters.type}
               onChange={(e) => setFilters({ ...filters, type: e.target.value })}
             >
@@ -321,15 +387,41 @@ export default function Transactions() {
 
       <div className="surface-card overflow-hidden">
         {listaFiltrada.length === 0 ? (
-          <div className="p-6 text-sm text-muted-foreground">Nenhum lançamento encontrado.</div>
+          carregou && !falhou && !temFiltroAtivo ? (
+            <EstadoVazio
+              titulo={`Nenhum lançamento em ${mesPorExtenso(competenciaMensal)}`}
+              texto="Lance o que entrou e o que saiu. Se já tiver contas fixas, use Recorrências para criá-las de uma vez."
+              acao={
+                podeEditar ? (
+                  <button type="button" onClick={abrirNovo} className="btn btn-primario">
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    Lançar o primeiro
+                  </button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <EstadoVazio
+              compacto
+              humor="pensando"
+              titulo={falhou ? "Não consegui montar a lista" : "Nada por aqui com esses filtros"}
+              texto={falhou ? "Use o botão “Tentar de novo” acima." : "Tire algum filtro para ver mais lançamentos."}
+              acao={
+                !falhou ? (
+                  <button type="button" className="btn btn-secundario btn-sm" onClick={limparFiltros}>
+                    Limpar filtros
+                  </button>
+                ) : undefined
+              }
+            />
+          )
         ) : (
           <>
           <ul className="md:hidden divide-y divide-border" aria-label="Lançamentos do mês">
             {listaFiltrada.map((t) => {
-              const pago = t.type === "exit" && !!t.isPaid;
-              const atrasado = t.type === "exit" && !t.isPaid && String(t.date) < hojeISO();
+              const venceu = t.type === "exit" && !t.isPaid && String(t.date) < hojeISO();
               return (
-                <li key={t.id} className={["p-4", !pago && atrasado ? "bg-destructive/5" : ""].join(" ")}>
+                <li key={t.id} className={["p-4", venceu ? "bg-destructive/5" : ""].join(" ")}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-medium break-words">{t.description}</p>
@@ -339,48 +431,24 @@ export default function Transactions() {
                         {t.paymentMethodId ? ` · ${nomeMetodoPorId.get(t.paymentMethodId) ?? "-"}` : ""}
                       </p>
                     </div>
-                    <p
-                      className={[
-                        "shrink-0 tabular-nums font-semibold whitespace-nowrap",
-                        t.type === "entry" ? "text-success" : "text-destructive",
-                      ].join(" ")}
-                    >
-                      {t.type === "entry" ? "+" : "-"} {formatCurrency(t.amountCents)}
+                    <p className={["shrink-0 tabular-nums font-semibold whitespace-nowrap", classeValor(t)].join(" ")}>
+                      {textoValor(t)}
                     </p>
                   </div>
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      {t.type === "exit" ? (
-                        <>
-                          {pago ? <Selo tom="sucesso">Pago</Selo> : atrasado ? <Selo tom="perigo">Atrasado</Selo> : <Selo tom="alerta">Pendente</Selo>}
-                          <label className="inline-flex items-center gap-2 text-xs text-muted-foreground min-h-[44px]">
-                            <input
-                              type="checkbox"
-                              className="h-5 w-5 accent-primary"
-                              checked={!!t.isPaid}
-                              disabled={!podeEditar || !!atualizandoPagoPorId[t.id]}
-                              onChange={(e) => aoAlternarPago(t.id, e.target.checked)}
-                              aria-label={`Marcar ${t.description} como pago`}
-                            />
-                            Pago
-                          </label>
-                        </>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Entrada</span>
-                      )}
-                    </div>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    {renderStatus(t)}
                     {podeEditar ? (
                     <div className="flex items-center gap-1">
-                      <button type="button" onClick={() => abrirEditar(t)} className="p-3 rounded-md hover:bg-secondary text-muted-foreground focus-ring" aria-label={`Editar ${t.description}`}>
+                      <button type="button" onClick={() => abrirEditar(t)} className="w-11 h-11 flex items-center justify-center rounded-md hover:bg-secondary text-muted-foreground focus-ring" aria-label={`Editar ${t.description}`}>
                         <Pencil className="w-4 h-4" aria-hidden="true" />
                       </button>
-                      <button type="button" onClick={() => setConfirmarExclusao(t.id)} className="p-3 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive focus-ring" aria-label={`Excluir ${t.description}`}>
+                      <button type="button" onClick={() => setConfirmarExclusao(t)} className="w-11 h-11 flex items-center justify-center rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive focus-ring" aria-label={`Excluir ${t.description}`}>
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
                     ) : null}
                   </div>
-                  {erroPagoPorId[t.id] ? <p className="mt-1 text-[11px] text-destructive">{erroPagoPorId[t.id]}</p> : null}
+                  {erroPagoPorId[t.id] ? <p role="alert" className="mt-1 text-xs text-destructive">{erroPagoPorId[t.id]}</p> : null}
                 </li>
               );
             })}
@@ -392,105 +460,55 @@ export default function Transactions() {
                 <tr className="text-xs text-muted-foreground bg-muted/60 border-b border-border">
                   <Th>Data</Th>
                   <Th>Descrição</Th>
-                  <Th>Tipo</Th>
-                  <Th>Categoria</Th>
-                  <Th>Método</Th>
-                  <Th>Status</Th>
+                  <Th>Situação</Th>
                   <Th alinhar="right">Valor</Th>
-                  <Th alinhar="center" className="w-24">Pago</Th>
                   <Th alinhar="right" className="w-28" rotuloOculto="Ações" />
                 </tr>
               </thead>
               <tbody>
                 {listaFiltrada.map((t, idx) => {
-                  const pago = t.type === "exit" && !!t.isPaid;
-                  const hoje = hojeISO();
-                  const atrasado = t.type === "exit" && !t.isPaid && String(t.date) < hoje;
-                  const pendente = t.type === "exit" && !t.isPaid;
+                  const venceu = t.type === "exit" && !t.isPaid && String(t.date) < hojeISO();
+                  const detalhe = [
+                    t.categoryId ? nomeCategoriaPorId.get(t.categoryId) : null,
+                    t.paymentMethodId ? nomeMetodoPorId.get(t.paymentMethodId) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
 
                   return (
                     <tr
                       key={t.id}
                       className={[
-                        "group transition-smooth",
+                        "transition-smooth",
                         idx < listaFiltrada.length - 1 ? "border-b" : "",
                         "border-border",
                         "hover:bg-muted/30",
-                        !pago && atrasado ? "bg-destructive/5" : "",
+                        venceu ? "bg-destructive/5" : "",
                       ].join(" ")}
                     >
-                      <td className="px-5 py-3.5 tabular-nums text-muted-foreground whitespace-nowrap">{formatarData(t.date)}</td>
-                      <td className="px-5 py-3.5 font-medium">{t.description}</td>
-                      <td className="px-5 py-3.5 text-muted-foreground">
-                        {t.type === "entry" ? "Entrada" : "Saída"}
+                      <td className="px-5 py-3 tabular-nums text-muted-foreground whitespace-nowrap">{formatarData(t.date)}</td>
+                      <td className="px-5 py-3">
+                        <p className="font-medium">{t.description}</p>
+                        {detalhe ? <p className="text-xs text-muted-foreground mt-0.5">{detalhe}</p> : null}
                       </td>
-                      <td className="px-5 py-3.5 text-muted-foreground">
-                        {t.categoryId ? nomeCategoriaPorId.get(t.categoryId) ?? "-" : "-"}
-                      </td>
-                      <td className="px-5 py-3.5 text-muted-foreground">
-                        {t.paymentMethodId ? nomeMetodoPorId.get(t.paymentMethodId) ?? "-" : "-"}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        {t.type === "exit" ? (
-                          pago ? (
-                            <Selo tom="sucesso">Pago</Selo>
-                          ) : atrasado ? (
-                            <Selo tom="perigo">Atrasado</Selo>
-                          ) : (
-                            <Selo tom="alerta">Pendente</Selo>
-                          )
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </td>
-                      <td
-                        className={[
-                          "px-5 py-3.5 text-right tabular-nums font-semibold whitespace-nowrap",
-                          t.type === "entry" ? "text-success" : "text-destructive",
-                        ].join(" ")}
-                      >
-                        {t.type === "entry" ? "+" : "-"} {formatCurrency(t.amountCents)}
-                      </td>
-                      <td className="px-5 py-3.5 text-center">
-                        {t.type === "exit" ? (
-                          <div className="flex flex-col items-center gap-1.5">
-                            <label className="inline-flex items-center justify-center p-1.5 text-xs text-muted-foreground cursor-pointer">
-                              <input
-                                type="checkbox"
-                                className="h-4 w-4 accent-primary"
-                                checked={!!t.isPaid}
-                                disabled={!podeEditar || !!atualizandoPagoPorId[t.id]}
-                                onChange={(e) => aoAlternarPago(t.id, e.target.checked)}
-                                aria-label={`Marcar ${t.description} como pago`}
-                              />
-                              <span className="sr-only">{pago ? "Pago" : pendente ? "Pendente" : ""}</span>
-                            </label>
-                            {erroPagoPorId[t.id] ? (
-                              <div className="text-[11px] leading-tight text-destructive max-w-[140px]">
-                                {erroPagoPorId[t.id]}
-                              </div>
-                            ) : null}
-                          </div>
+                      <td className="px-5 py-1.5">
+                        {renderStatus(t)}
+                        {erroPagoPorId[t.id] ? (
+                          <p role="alert" className="text-xs leading-tight text-destructive max-w-[180px]">
+                            {erroPagoPorId[t.id]}
+                          </p>
                         ) : null}
                       </td>
-                      <td className="px-5 py-3.5 text-right">
+                      <td className={["px-5 py-3 text-right tabular-nums font-semibold whitespace-nowrap", classeValor(t)].join(" ")}>
+                        {textoValor(t)}
+                      </td>
+                      <td className="px-3 py-1.5 text-right">
                         {podeEditar ? (
-                        <div className="flex items-center justify-end gap-1 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
-                          {t.type === "exit" ? (
-                            <button
-                              type="button"
-                              onClick={() => aoAlternarPago(t.id, !t.isPaid)}
-                              className="p-2 rounded-md hover:bg-secondary text-muted-foreground hover:text-success transition-smooth focus-ring"
-                              aria-label={`${t.isPaid ? "Desmarcar" : "Marcar"} ${t.description} como pago`}
-                              title="Alternar pago"
-                            >
-                              <Check className="w-4 h-4" aria-hidden="true" />
-                            </button>
-                          ) : null}
+                        <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={() => abrirEditar(t)}
-                            className="p-2 rounded-md hover:bg-secondary text-muted-foreground transition-smooth focus-ring"
+                            className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-secondary text-muted-foreground transition-smooth focus-ring"
                             aria-label={`Editar ${t.description}`}
                             title="Editar"
                           >
@@ -498,8 +516,8 @@ export default function Transactions() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setConfirmarExclusao(t.id)}
-                            className="p-2 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-smooth focus-ring"
+                            onClick={() => setConfirmarExclusao(t)}
+                            className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-smooth focus-ring"
                             aria-label={`Excluir ${t.description}`}
                             title="Excluir"
                           >
@@ -527,8 +545,12 @@ export default function Transactions() {
 
       <ModalConfirmacao
         aberto={confirmarExclusao !== null}
-        titulo="Excluir Lançamento"
-        mensagem="Tem certeza que deseja excluir este lançamento?"
+        titulo="Excluir lançamento"
+        mensagem={
+          confirmarExclusao
+            ? `Excluir "${confirmarExclusao.description}" (${formatCurrency(confirmarExclusao.amountCents)}, ${formatarData(confirmarExclusao.date)})? Não dá para desfazer.`
+            : ""
+        }
         aoConfirmar={excluir}
         aoCancelar={() => setConfirmarExclusao(null)}
         confirmando={excluindo}

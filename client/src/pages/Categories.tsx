@@ -4,9 +4,10 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { corDaCategoria } from "../lib/cores";
 import { plural } from "../lib/formato";
-import { Selo } from "../components/Selo";
 import { CabecalhoConteudo } from "../components/CabecalhoConteudo";
 import ModalConfirmacao from "../components/ModalConfirmacao";
+import { EstadoVazio } from "../components/EstadoVazio";
+import { useAviso } from "../context/AvisoContext";
 import { Plus, Pencil, Trash2, Tags } from "lucide-react";
 
 type Categoria = {
@@ -38,6 +39,7 @@ const parsearCentavosDeTexto = (valor: string) => {
 
 export default function Categories() {
   const { pode } = useAuth();
+  const { avisar } = useAviso();
   const podeEditar = pode("categories.write");
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [contagemPorId, setContagemPorId] = useState<Record<number, number>>({});
@@ -50,6 +52,8 @@ export default function Categories() {
   const [orcamentoCentavos, setOrcamentoCentavos] = useState<number | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  // Falha ao carregar a lista (fica na página); erro de salvar fica dentro do modal, onde a pessoa está olhando.
+  const [erroLista, setErroLista] = useState("");
 
   const [confirmarExclusao, setConfirmarExclusao] = useState<Categoria | null>(null);
   const [excluindo, setExcluindo] = useState(false);
@@ -73,8 +77,16 @@ export default function Categories() {
   };
 
   useEffect(() => {
-    carregar().catch(console.error);
+    carregar().catch(() => setErroLista("Não consegui carregar as categorias."));
   }, []);
+
+  const grupos = useMemo(
+    () => [
+      { titulo: "Saídas (despesas)", itens: categorias.filter((c) => c.kind === "expense") },
+      { titulo: "Entradas (receitas)", itens: categorias.filter((c) => c.kind === "income") },
+    ],
+    [categorias],
+  );
 
   const maxContagem = useMemo(() => {
     const valores = Object.values(contagemPorId);
@@ -119,9 +131,10 @@ export default function Categories() {
         await api.createCategory(payload);
       }
       setModalAberto(false);
+      avisar(editando ? "Categoria atualizada." : "Categoria criada.");
       await carregar();
     } catch (err: any) {
-      const msg = err?.message ? String(err.message) : "Erro ao salvar categoria.";
+      const msg = err?.message ? String(err.message) : "Não foi possível salvar a categoria.";
       setErro(msg);
     } finally {
       setSalvando(false);
@@ -134,10 +147,12 @@ export default function Categories() {
     try {
       await api.deleteCategory(confirmarExclusao.id);
       setConfirmarExclusao(null);
+      avisar(`Categoria "${confirmarExclusao.name}" excluída.`);
       await carregar();
     } catch (err: any) {
-      const msg = err?.message ? String(err.message) : "Erro ao excluir categoria.";
-      setErro(msg);
+      // O erro aparece num aviso, porque a confirmação fecha e a página fica por baixo dela.
+      setConfirmarExclusao(null);
+      avisar(err?.message ? String(err.message) : "Não foi possível excluir a categoria.", "erro");
     } finally {
       setExcluindo(false);
     }
@@ -162,14 +177,18 @@ export default function Categories() {
         }
       />
 
-      {erro ? (
-        <div className="surface-card-sm p-4 mb-6 text-sm text-destructive border border-destructive/20">
-          {erro}
+      {erroLista ? (
+        <div role="alert" className="surface-card-sm p-4 mb-6 text-sm text-destructive border border-destructive/20">
+          {erroLista}
         </div>
       ) : null}
 
+      {grupos.map((grupo) =>
+        grupo.itens.length === 0 ? null : (
+      <section key={grupo.titulo} className="mb-8" aria-label={grupo.titulo}>
+        <h2 className="text-base font-semibold mb-3">{grupo.titulo}</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {categorias.map((cat) => {
+        {grupo.itens.map((cat) => {
           const cor = corDaCategoria(cat.id);
           const contagem = contagemPorId[cat.id] ?? 0;
           const largura = maxContagem ? Math.min(100, Math.round((contagem / maxContagem) * 100)) : 0;
@@ -180,8 +199,8 @@ export default function Categories() {
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-semibold shrink-0"
-                    style={{ background: `${cor}15`, color: cor }}
+                    className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-semibold text-foreground shrink-0"
+                    style={{ background: `color-mix(in srgb, ${cor} 18%, white)` }}
                     aria-hidden="true"
                   >
                     {inicial}
@@ -189,17 +208,16 @@ export default function Categories() {
                   <div className="min-w-0">
                     <p className="font-medium text-sm truncate">{cat.name}</p>
                     <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
-                      <Selo tom="neutro">{cat.kind === "income" ? "Receita" : "Despesa"}</Selo>
-                      <span>{plural(contagem, "lançamento", "lançamentos")}</span>
+                      <span>{plural(contagem, "lançamento", "lançamentos")} neste mês</span>
                     </p>
                   </div>
                 </div>
 
                 {podeEditar ? (
-                <div className="flex gap-0.5 opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-smooth">
+                <div className="flex gap-0.5">
                   <button
                     type="button"
-                    className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground transition-smooth focus-ring"
+                    className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-secondary text-muted-foreground transition-smooth focus-ring"
                     onClick={() => abrirEditar(cat)}
                     aria-label={`Editar ${cat.name}`}
                   >
@@ -207,7 +225,7 @@ export default function Categories() {
                   </button>
                   <button
                     type="button"
-                    className="p-1.5 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-smooth focus-ring"
+                    className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-smooth focus-ring"
                     onClick={() => setConfirmarExclusao(cat)}
                     aria-label={`Excluir ${cat.name}`}
                   >
@@ -224,7 +242,7 @@ export default function Categories() {
               >
                 <div className="h-full rounded-full" style={{ width: `${largura}%`, background: cor }} />
               </div>
-              <p className="mt-1 text-[11px] text-muted-foreground">Volume no mês (comparado à categoria mais usada)</p>
+              <p className="mt-1 text-xs text-muted-foreground">Uso neste mês, comparado à categoria mais usada</p>
 
               {cat.monthlyBudgetCents ? (
                 <div className="mt-3 text-xs text-muted-foreground flex items-center gap-2">
@@ -235,16 +253,30 @@ export default function Categories() {
             </div>
           );
         })}
-
-        {categorias.length === 0 ? (
-          <div className="surface-card-sm p-6 text-sm text-muted-foreground col-span-full">
-            Nenhuma categoria cadastrada.
-          </div>
-        ) : null}
       </div>
+      </section>
+        ),
+      )}
+
+      {categorias.length === 0 && !erroLista ? (
+        <div className="surface-card">
+          <EstadoVazio
+            titulo="Você ainda não tem categorias"
+            texto="Categorias ajudam a ver para onde o dinheiro vai: mercado, aluguel, lazer. Crie a primeira."
+            acao={
+              podeEditar ? (
+                <button type="button" className="btn btn-primario" onClick={abrirNovo}>
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  Nova categoria
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
+      ) : null}
 
       {modalAberto ? (
-        <Modal aoFechar={() => setModalAberto(false)} rotulo={editando ? "Editar Categoria" : "Nova Categoria"} largura="max-w-[420px]">
+        <Modal fecharAoClicarFora={false} aoFechar={() => setModalAberto(false)} rotulo={editando ? "Editar Categoria" : "Nova Categoria"} largura="max-w-[420px]">
           <div className="p-0">
             <div className="px-6 pt-6 pb-0">
               <h3 className="text-lg font-semibold">{editando ? "Editar Categoria" : "Nova Categoria"}</h3>
@@ -263,14 +295,14 @@ export default function Categories() {
                 </label>
 
                 <label>
-                  <span className="block text-xs font-medium text-muted-foreground mb-1">Tipo</span>
+                  <span className="block text-xs font-medium text-muted-foreground mb-1">É uma entrada ou uma saída?</span>
                   <select
                     value={tipo}
                     onChange={(e) => setTipo(e.target.value as any)}
                     className="campo"
                   >
-                    <option value="expense">Despesa</option>
-                    <option value="income">Receita</option>
+                    <option value="expense">Saída (despesa)</option>
+                    <option value="income">Entrada (receita)</option>
                   </select>
                 </label>
 
@@ -288,6 +320,12 @@ export default function Categories() {
                   />
                 </label>
               </div>
+
+              {erro ? (
+                <p role="alert" className="mt-4 text-sm font-medium text-destructive">
+                  {erro}
+                </p>
+              ) : null}
 
               <div className="flex items-center justify-end gap-2 mt-6">
                 <button

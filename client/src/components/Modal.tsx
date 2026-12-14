@@ -6,6 +6,8 @@ type Props = {
   rotulo: string;
   /** Classe de largura máxima, ex.: "max-w-[420px]". */
   largura?: string;
+  /** Clicar no fundo escuro fecha o diálogo. Desligue em formulários, para não perder o que foi digitado. */
+  fecharAoClicarFora?: boolean;
   children: ReactNode;
 };
 
@@ -16,7 +18,7 @@ const FOCAVEIS =
  * Modal único e acessível: role="dialog", aria-modal, Esc fecha,
  * foco preso dentro do diálogo e devolvido ao elemento de origem.
  */
-export default function Modal({ aoFechar, rotulo, largura = "max-w-[600px]", children }: Props) {
+export default function Modal({ aoFechar, rotulo, largura = "max-w-[600px]", fecharAoClicarFora = true, children }: Props) {
   const dialogoRef = useRef<HTMLDivElement>(null);
   const aoFecharRef = useRef(aoFechar);
   aoFecharRef.current = aoFechar;
@@ -63,7 +65,7 @@ export default function Modal({ aoFechar, rotulo, largura = "max-w-[600px]", chi
   }, []);
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-safe-4" onClick={aoFechar}>
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-safe-4" onClick={fecharAoClicarFora ? aoFechar : undefined}>
       <div
         ref={dialogoRef}
         role="dialog"

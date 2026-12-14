@@ -24,7 +24,7 @@ Familias e usuarios que registram entradas/saidas manualmente, precisam controle
 - Legibilidade acima de estetica.
 - Controle explicito, sem automacao implicita.
 - Dados numericos claros e comparaveis.
-- Interface direta, sem elementos decorativos.
+- Interface direta, sem elementos decorativos. Excecao: o mascote Stacky aparece so em estados vazios, login, 404 e confirmacoes (nunca em telas de numeros, nem como gamificacao).
 - Isolamento de dados entre workspaces acima de conveniencia: na duvida, negar acesso.
 
 ## Nao e
